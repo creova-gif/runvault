@@ -1,0 +1,18 @@
+# RunVault egress policy — credential scopes bind to host+scheme origins (D3).
+scopes:
+  - name: github_ro
+    origins: ["https://api.github.com"]
+    inject_header: Authorization
+    vault_key: github_ro_token
+    value_prefix: "Bearer "
+  - name: npm_read
+    origins: ["https://registry.npmjs.org"]
+    inject_header: Authorization
+    vault_key: npm_token
+    value_prefix: "Bearer "
+# Requests matching no scope are forwarded WITHOUT credentials.
+passthrough_default: allow
+# Agent-supplied Authorization headers are always rejected (anti-smuggling).
+reject_agent_credentials: true
+# deny_hosts:
+#   - "*.internal.corp"

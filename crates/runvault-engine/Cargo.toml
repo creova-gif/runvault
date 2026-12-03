@@ -1,0 +1,39 @@
+[package]
+name = "runvault-engine"
+description = "Zero-secret egress credential broker core for RunVault"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+age.workspace = true
+rand.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+rustls-pemfile.workspace = true
+tokio-rustls.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+hyper-rustls = { version = "0.27", default-features = false, features = ["http1", "ring", "webpki-tokio"] }
+http-body-util.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+regex.workspace = true
+aho-corasick = "1"
+percent-encoding = "2"
+flate2 = "1"
+brotli = "7"
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

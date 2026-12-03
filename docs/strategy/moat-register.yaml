@@ -1,0 +1,37 @@
+# Machine-readable moat register — update on every meaningful change.
+version: 1
+moats:
+  - id: MOAT-EVAL-CORPUS
+    category: proprietary-resources
+    objective: Domain-specific adversarial exfiltration eval suite
+    hypothesis: A published, reproducible 30-script corpus is a defensible
+      eval asset competitors won't maintain
+    capabilities: [security-corpus, broker-benchmarks]
+    maturity: M1
+    status: in-progress
+    code_locations: [tests/, benchmarks/]
+    acceptance_threshold: "30/30 scripts blocked or explicitly documented-passthrough"
+    latest_result: null
+    risks: [corpus drift, coverage gaps vs novel exfil techniques]
+  - id: MOAT-TRUST-PLANE
+    category: process-power
+    objective: Independently verifiable audit trail for brokered egress
+    hypothesis: Hash-chained receipts + simulate + doctor convert a proxy
+      into an evaluable trust product
+    capabilities: [receipts, policy-simulate, doctor, logs-follow]
+    maturity: M2
+    status: implemented-phase1
+    code_locations: [crates/runvault-engine/src/receipts.rs, crates/runvault-cli/src/main.rs]
+    acceptance_threshold: "receipt verify detects any tampering; simulate matches live verdicts"
+    latest_result: "20 unit tests pass; tape chain verified"
+    risks: [ed25519 signing deferred, tape is local-file only]
+  - id: MOAT-ROLLBACK
+    category: process-power
+    objective: <100ms transactional FS rollback for agent sandboxes
+    hypothesis: Incumbent snapshots interrupt streams or bill memory;
+      transactional rollback is the real perf moat
+    capabilities: [phase2-runtime, checkpoint-rollback]
+    maturity: M0
+    status: deferred-phase2
+    acceptance_threshold: "cold <200ms warm <50ms rollback <100ms [re-measure before gate]"
+    risks: [requires runtime selection; unproven]
