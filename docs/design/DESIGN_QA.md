@@ -7,19 +7,19 @@ usability results).
 
 | Journey | Coverage | Gaps |
 |---|---|---|
-| J1 first brokered call | CLI steps + doctor + live feed receipt | auth/onboarding screens spec-only |
-| J2 exfil deny | live feed deny row, receipt detail, simulate | deny-burst alerting UI not drawn |
-| J3 audit export | receipts filter + chain proof + verify CTA | export dialog spec-only |
+| J1 first brokered call | CLI steps + doctor + live feed receipt + board 20 onboarding | auth screens drawn v0.2; no user testing |
+| J2 exfil deny | live feed deny row, receipt detail, simulate + board 22 deny-burst alert | — |
+| J3 audit export | receipts filter + chain proof + verify CTA | export dialog still spec-only |
 | J4 policy simulate | policy editor + simulate pane | verdict-diff visualization thin |
 | J5 scope lifecycle | scope table + revoke confirm copy | expiry-warning surface spec-only |
-| J6 offboarding | pricing/billing pane notes | deletion flow not drawn |
+| J6 offboarding | pricing/billing pane + board 21 org deletion entry | full deletion flow not drawn |
 
 ## Component state audit
 
-Covered on board 06: button variants, input states, badges, table,
-toggle, checkbox, skeleton. Missing artboards: select/menu, dialog,
-drawer, tooltip, toast, file upload, pagination, date picker, empty/
-error/offline full set — all specced in COMPONENT_INVENTORY.md.
+Covered on board 06 + board 22 (deny-burst, offline, empty,
+permission). Missing artboards: select/menu, dialog, drawer, tooltip,
+toast, file upload, pagination, date picker — all specced in
+COMPONENT_INVENTORY.md.
 
 ## Accessibility audit (design-level)
 

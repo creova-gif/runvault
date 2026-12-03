@@ -1,0 +1,46 @@
+# Competitive Benchmarks — RunVault Phase 1
+
+Measured results only. Methodology and environment noted per entry.
+Synthetic/lab results are labeled as such; nothing here is a production claim.
+
+## E6a — broker hot-path microbenchmarks
+
+Command: `cargo run -p runvault-engine --release --example bench`
+Environment: Apple Silicon (aarch64-apple-darwin), release build, 100k iters.
+Date: 2026-12-03. **Lab/synthetic.**
+
+| Path | Result |
+|---|---|
+| `SecretScrubber::scrub_str` (64 secrets, ~5.4KB body) | ~406 MiB/s |
+| `EgressPolicy::evaluate` (32 scopes, unmatched origin) | ~9.4M evals/sec |
+
+## E6a — end-to-end proxy overhead
+
+Command: `cargo run -p runvault-engine --release --example proxy_bench`
+Environment: same host, 300 sequential HTTP/1.1 GETs, ~1KB response body,
+local origin, policy-eval + injection + decode + scrub on every request.
+Date: 2026-12-03. **Lab/synthetic.**
+
+| Path | p50 | p95 | mean |
+|---|---|---|---|
+| direct | 1.08ms | 32.79ms | 6.02ms |
+| via runvault proxy | 3.71ms | 80.93ms | 15.67ms |
+| **median overhead** | **~2.6ms** | — | — |
+
+p95 is noisy (sequential connect-per-request, shared dev machine); median is
+the stable signal. MITM (CONNECT+TLS) adds handshake cost on top — not yet
+benchmarked end-to-end.
+
+## Security gate — adversarial exfil corpus
+
+`crates/runvault-engine/tests/exfil_corpus.rs`: 30 named vectors
+(12 policy origin-confusion + 18 scrub encoding cases) — **30/30 blocked**,
+plus live-proxy and live-MITM integration tests covering the real wire path.
+Reproduce: `cargo test -p runvault-engine`.
+
+## Not yet measured
+
+- Cold/warm sandbox start times (phase-2 runtime dependency).
+- MITM handshake overhead vs direct TLS to same origin.
+- Throughput under concurrent connections (proxy is single-threaded
+  LocalSet in phase 1 — a known scaling limitation, documented in proxy.rs).

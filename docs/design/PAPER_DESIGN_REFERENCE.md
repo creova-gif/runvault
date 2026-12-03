@@ -2,7 +2,10 @@
 
 - **File:** "RunVault — Brand, Design System & Product"
 - **URL:** https://app.paper.design/file/01M8Z2PQAJN0DMEE8DRDV9995F
-- **Created:** 2026-12 (design v0.1)
+- **Created:** 2026-12 (design v0.1); pages + boards 17–22 added v0.2
+- **Pages:** `00 — Cover & Index` (p-1-0) · `01 — Brand & Foundations`
+  (p-2-0) · `02 — System & UX` (p-3-0) · `03 — Product Surfaces`
+  (p-4-0) · `04 — Growth & Handoff` (p-5-0)
 - **Tokens:** 78 design tokens created in-file (colors, fonts, sizes,
   spacing, radius, opacity, containers, breakpoints) mirroring
   `docs/design/tokens.json` / `tokens.css`.
@@ -28,13 +31,19 @@
 | 14 | Pricing & Billing | 3-tier pricing + billing surfaces note |
 | 15 | States, Motion & Accessibility | State/motion/AA rules |
 | 16 | Engineering Handoff & QA | Artifacts list + QA checklist + versioning |
+| 17 | Brand Applications | Business card, deck cover, OG/social, GitHub banner, email signature |
+| 18 | Low-Fi Wireframes | Gray-box /live, /receipts/:seq, /policy layout pass |
+| 19 | Responsive Variants | 390 / 768 / 1440 rules for marketing vs console |
+| 20 | Auth & Onboarding | SSO-first sign-in, first-run checklist, role matrix |
+| 21 | Admin, Billing & Org | Members/roles, usage & billing, security & data |
+| 22 | Alerts & Edge States | Deny-burst alert, offline, empty, permission states |
 
 ## Known gaps (honest register)
 
-- Low-fi wireframe section, responsive variants (mobile/tablet), and
-  brand-application boards (business cards, decks, OG images) are
-  specified in governance docs but not yet drawn as artboards.
-- Auth screens (login/signup/MFA) are spec-only.
+- Wireframes are gray-box layout passes, not user-tested.
+- Responsive variants are rule-level specimens (390/768/1440), not
+  every breakpoint × every screen.
+- Brand applications are representative samples, not a full asset kit.
 - No AI/agentic surfaces exist yet — phase 1 has no LLM features.
 - Logo SVG master exports live in `assets/brand/`; Paper holds vector
   originals.
