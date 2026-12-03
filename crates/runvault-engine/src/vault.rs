@@ -90,6 +90,12 @@ impl Vault {
         Ok(public)
     }
 
+    /// In-memory vault for tests/benchmarks — bypasses the encrypted file.
+    #[doc(hidden)]
+    pub fn from_entries(entries: BTreeMap<String, String>) -> Self {
+        Self { entries }
+    }
+
     /// All secret values — used to build the scrubber. Callers must not log.
     pub fn secrets(&self) -> impl Iterator<Item = &String> {
         self.entries.values()

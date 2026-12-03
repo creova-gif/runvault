@@ -59,6 +59,9 @@ pub struct ProxyState {
 
 impl ProxyState {
     pub fn new(policy: EgressPolicy, vault: Vault, tape: Tape) -> Result<Self> {
+        // rustls sees both aws-lc-rs and ring providers in the dep tree
+        // (hyper-rustls pulls ring); pin ring before any TLS config is built.
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let secrets: Vec<String> = vault.secrets().cloned().collect();
         let scrubber = SecretScrubber::new(&secrets)?;
         let https = hyper_rustls::HttpsConnectorBuilder::new()
@@ -84,6 +87,9 @@ impl ProxyState {
 /// `Send`. Phase-1 targets a local dev/broker process; multi-threading the
 /// hot path is a phase-2 concern.
 pub async fn serve(listen: SocketAddr, state: Arc<ProxyState>) -> Result<()> {
+    // rustls sees both aws-lc-rs and ring providers in the dep tree
+    // (hyper-rustls pulls ring); pin ring for the MITM server config.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     // Ensure the tenant CA exists before accepting tunnels.
     let _ = ca::ensure_ca()?;
     let listener = TcpListener::bind(listen).await?;

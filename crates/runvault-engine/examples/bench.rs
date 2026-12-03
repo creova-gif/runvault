@@ -20,7 +20,7 @@ fn bench_scrub() {
         .map(|i| format!("rv_bench_secret_{i:04}_{}", "x".repeat(40)))
         .collect();
     let scrubber = SecretScrubber::new(&secrets).expect("scrubber");
-    let body = format!("{}", "lorem ipsum dolor sit amet ".repeat(200));
+    let body = "lorem ipsum dolor sit amet ".repeat(200);
 
     // warmup
     for _ in 0..1_000 {
