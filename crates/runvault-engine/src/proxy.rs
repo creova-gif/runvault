@@ -59,13 +59,35 @@ pub struct ProxyState {
 
 impl ProxyState {
     pub fn new(policy: EgressPolicy, vault: Vault, tape: Tape) -> Result<Self> {
+        Self::with_upstream_roots(policy, vault, tape, &[])
+    }
+
+    /// Like [`ProxyState::new`] but trusts additional PEM-encoded root CAs for
+    /// upstream connections — needed for private-CA egress origins and tests.
+    pub fn with_upstream_roots(
+        policy: EgressPolicy,
+        vault: Vault,
+        tape: Tape,
+        extra_root_pems: &[Vec<u8>],
+    ) -> Result<Self> {
         // rustls sees both aws-lc-rs and ring providers in the dep tree
         // (hyper-rustls pulls ring); pin ring before any TLS config is built.
         let _ = rustls::crypto::ring::default_provider().install_default();
         let secrets: Vec<String> = vault.secrets().cloned().collect();
         let scrubber = SecretScrubber::new(&secrets)?;
+        let mut roots =
+            rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        for pem in extra_root_pems {
+            let ders = rustls_pemfile::certs(&mut &pem[..])
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .context("parse extra root PEM")?;
+            roots.add_parsable_certificates(ders);
+        }
+        let tls = rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
         let https = hyper_rustls::HttpsConnectorBuilder::new()
-            .with_webpki_roots()
+            .with_tls_config(tls)
             .https_or_http()
             .enable_http1()
             .build();

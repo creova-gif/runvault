@@ -13,3 +13,17 @@
    customer value, moat contribution, verification evidence, security
    implications. Never claim benchmarks/certifications/perf numbers that were
    not measured. See `docs/strategy/COMPETITIVE_MOATS.md`.
+
+6. **Design Governance (MANDATORY for UI/brand/frontend work):**
+   - Read `DESIGN.md` first; follow `BRAND_GUIDELINES.md`, `DESIGN_SYSTEM.md`,
+     `UI_UX_STANDARDS.md`, and `ACCESSIBILITY.md`.
+   - Use design tokens from `docs/design/tokens.css` — never raw hex values
+     in components.
+   - Verdicts (allow/warn/deny/passthrough) must always render icon + label +
+     color; never color alone.
+   - New screens require a row in `docs/design/SCREEN_INVENTORY.md` and a
+     Paper artboard (file `01M8Z2PQAJN0DMEE8DRDV9995F`) before implementation.
+   - The CLI surface (`crates/runvault-cli`) is the semantic reference; the
+     console visualizes the same tape/policy/vault — never a second source
+     of truth.
+   - Never depict unimplemented (phase-2) features as operational.

@@ -1,0 +1,65 @@
+/* RunVault design tokens — phosphor register.
+   Source of truth: docs/design/tokens.json. Paper file: see PAPER_DESIGN_REFERENCE.md */
+:root {
+  /* color — ink scale (dark theme primitives) */
+  --color-ink-950: #0B0E0C;
+  --color-ink-900: #121613;
+  --color-ink-800: #1A1F1B;
+  --color-ink-700: #262C27;
+  --color-ink-600: #39423B;
+  --color-ink-500: #55615A;
+  --color-ink-400: #7A8680;
+  --color-ink-300: #9AA6A0;
+  --color-ink-200: #C3CCC7;
+  --color-ink-100: #DEE4E1;
+  --color-ink-50: #F1F4F2;
+  /* color — light theme grounds */
+  --color-paper: #F7F8F6;
+  --color-paper-2: #EFF1EE;
+  /* accents */
+  --color-signal: #3DDC84;
+  --color-amber: #FFB224;
+  --color-alert: #FF6B6B;
+  --color-cyan: #5AC8FA;
+  --color-violet: #B79CFF;
+  /* semantic (dark app theme default) */
+  --color-bg: #0B0E0C;
+  --color-surface: #121613;
+  --color-surface-2: #1A1F1B;
+  --color-border: #262C27;
+  --color-border-strong: #39423B;
+  --color-text: #F1F4F2;
+  --color-text-muted: #9AA6A0;
+  --color-text-faint: #55615A;
+  --color-accent: #3DDC84;
+  --color-success: #3DDC84;
+  --color-warning: #FFB224;
+  --color-danger: #FF6B6B;
+  --color-info: #5AC8FA;
+  --color-passthrough: #B79CFF;
+  /* typography */
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-brand: "IBM Plex Mono", "JetBrains Mono", monospace;
+  --text-xs: 12px; --text-sm: 14px; --text-base: 15px; --text-md: 16px;
+  --text-lg: 18px; --text-xl: 20px; --text-2xl: 24px; --text-3xl: 30px;
+  --text-4xl: 40px; --text-5xl: 56px; --text-6xl: 72px;
+  --font-weight-regular: 400; --font-weight-medium: 500;
+  --font-weight-semibold: 600; --font-weight-bold: 700;
+  --leading-tight: 1.2; --leading-normal: 1.5; --leading-relaxed: 1.65;
+  --tracking-tight: -0.02em; --tracking-wide: 0.08em;
+  /* spacing (4px base) */
+  --spacing-1: 4px; --spacing-2: 8px; --spacing-3: 12px; --spacing-4: 16px;
+  --spacing-5: 20px; --spacing-6: 24px; --spacing-8: 32px; --spacing-10: 40px;
+  --spacing-12: 48px; --spacing-16: 64px; --spacing-20: 80px; --spacing-24: 96px;
+  /* radius */
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px; --radius-xl: 16px; --radius-full: 999px;
+  /* opacity */
+  --opacity-muted: 60%; --opacity-disabled: 40%;
+  /* layout */
+  --container-app: 1440px; --container-prose: 720px;
+  --breakpoint-sm: 640px; --breakpoint-md: 768px; --breakpoint-lg: 1024px; --breakpoint-xl: 1280px;
+  /* motion */
+  --duration-fast: 120ms; --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
