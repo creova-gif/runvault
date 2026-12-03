@@ -11,7 +11,9 @@ moats:
     status: in-progress
     code_locations: [tests/, benchmarks/]
     acceptance_threshold: "30/30 scripts blocked or explicitly documented-passthrough"
-    latest_result: null
+    latest_result: "30/30 vectors pass (12 policy + 18 scrub) + 2 live-proxy
+      integration tests; manual smoke 2026-12-03: inject/deny/passthrough/
+      HTTPS-MITM all verified end-to-end via runvault binary"
     risks: [corpus drift, coverage gaps vs novel exfil techniques]
   - id: MOAT-TRUST-PLANE
     category: process-power
@@ -23,7 +25,8 @@ moats:
     status: implemented-phase1
     code_locations: [crates/runvault-engine/src/receipts.rs, crates/runvault-cli/src/main.rs]
     acceptance_threshold: "receipt verify detects any tampering; simulate matches live verdicts"
-    latest_result: "20 unit tests pass; tape chain verified"
+    latest_result: "30 tests pass; tape chain VALID on live smoke run;
+      doctor all-checks-pass with env set; simulate/caps/logs verified"
     risks: [ed25519 signing deferred, tape is local-file only]
   - id: MOAT-ROLLBACK
     category: process-power
