@@ -22,5 +22,7 @@ jobs:
         run: cargo test --workspace
       - name: overlayfs tests (userns)
         run: unshare -rm cargo test -p runvault-runtime --test overlayfs
+      - name: sandbox latency bench (userns, informational)
+        run: unshare -rm cargo run -p runvault-runtime --release --example sandbox_bench
       - name: audit
         run: cargo install cargo-audit --locked && cargo audit
