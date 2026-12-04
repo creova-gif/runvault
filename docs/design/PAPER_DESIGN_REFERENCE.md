@@ -42,6 +42,8 @@
 | 25 | Site: Docs & Developers | Docs shell, quickstart, CLI/policy/API cards |
 | 26 | Site: About, Contact & Legal | Mission, contact channels, legal index |
 | 27 | Site: Changelog, Status & Resources | Changelog, status components, resources, use cases |
+| 28 | Component Library II: Overlays & Inputs | Select/menu, dialog, drawer, tooltip, toast, upload, pagination, date range |
+| 29 | Flow Specimens: Export, Expiry & Deletion | J3 export dialog, J5 scope-expiry warning, J6 typed-confirm org deletion |
 
 ## Known gaps (honest register)
 

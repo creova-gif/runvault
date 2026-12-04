@@ -9,17 +9,19 @@ usability results).
 |---|---|---|
 | J1 first brokered call | CLI steps + doctor + live feed receipt + board 20 onboarding | auth screens drawn v0.2; no user testing |
 | J2 exfil deny | live feed deny row, receipt detail, simulate + board 22 deny-burst alert | — |
-| J3 audit export | receipts filter + chain proof + verify CTA | export dialog still spec-only |
+| J3 audit export | receipts filter + chain proof + board 29 export dialog (JSONL/CSV/signed bundle) | — |
 | J4 policy simulate | policy editor + simulate pane | verdict-diff visualization thin |
-| J5 scope lifecycle | scope table + revoke confirm copy | expiry-warning surface spec-only |
-| J6 offboarding | pricing/billing pane + board 21 org deletion entry | full deletion flow not drawn |
+| J5 scope lifecycle | scope table + revoke confirm + board 29 expiry warning | — |
+| J6 offboarding | pricing/billing pane + board 21 + board 29 typed-confirm deletion | — |
 
 ## Component state audit
 
-Covered on board 06 + board 22 (deny-burst, offline, empty,
-permission). Missing artboards: select/menu, dialog, drawer, tooltip,
-toast, file upload, pagination, date picker — all specced in
-COMPONENT_INVENTORY.md.
+Covered on boards 06, 22, 28: buttons, inputs, badges, table,
+toggle, checkbox, skeleton, select/menu, dialog, drawer, tooltip,
+toast, file upload, pagination, date range, deny-burst, offline,
+empty, permission. Component states are spec-level specimens —
+interaction states (hover/focus/disabled per component) remain a
+documented contract in COMPONENT_INVENTORY.md, not per-state artboards.
 
 ## Accessibility audit (design-level)
 
