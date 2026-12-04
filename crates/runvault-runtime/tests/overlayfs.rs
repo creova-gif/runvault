@@ -57,9 +57,12 @@ fn rollback_to_earlier_snapshot_discards_later() -> anyhow::Result<()> {
     let s2 = sb.snapshot("s2")?;
     std::fs::write(merged.join("state"), "s2-live")?;
 
+    // Snapshot seq N captures FS state at snapshot time: seq1 -> "s0",
+    // seq2 -> "s1". Rolling back to seq1 must restore "s0".
     sb.rollback(s1.seq)?;
+    assert_eq!(std::fs::read_to_string(merged.join("state"))?, "s0");
+    sb.rollback(s2.seq)?;
     assert_eq!(std::fs::read_to_string(merged.join("state"))?, "s1");
-    let _ = s2;
     Ok(())
 }
 
