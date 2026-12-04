@@ -57,7 +57,7 @@ fn run_mount(fstype: &str, target: &Path, opts: Option<&str>) -> Result<()> {
     if let Some(o) = opts {
         cmd.arg("-o").arg(o);
     }
-    cmd.arg(target);
+    cmd.arg("none").arg(target);
     let out = cmd.output().context("spawn mount(8)")?;
     if !out.status.success() {
         bail!(
