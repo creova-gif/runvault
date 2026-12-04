@@ -38,9 +38,10 @@ moats:
     status: verified-latency
     code_locations: [crates/runvault-runtime/, crates/runvault-cli/src/main.rs, sdk/runvault.py]
     acceptance_threshold: "cold <200ms warm <50ms rollback <100ms [re-measure before gate]"
-    latest_result: "OverlayFS upper-dir rotation verified on Linux CI
-      (GH Actions ubuntu-latest, run 47351929946): snapshot p50=6.13ms,
-      rollback p50=5.85ms — rollback gate PASS ~17x headroom (lab/synthetic).
-      Cold/warm start still unmeasured pending runtime bring-up bench"
+    latest_result: "OverlayFS upper-dir rotation verified on Linux CI:
+      rollback p50=5.85ms (run 47351929946); start-path p50 cold-create
+      1.87ms / warm-restore 6.32ms (run 47352873351) — rollback, cold and
+      warm gates all PASS with >10x headroom (lab/synthetic, local
+      namespace tier only). gVisor/Firecracker tier costs unmeasured"
     risks: [cold-start unverified, single shared-runner numbers,
       exec() isolation is namespaces-only until gvisor tier lands]
