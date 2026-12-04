@@ -12,7 +12,9 @@
 - [x] Pass CI checks cleanly
 
 ## Phase-2b (next)
-- [ ] Process/namespace isolation for `sandbox exec` (unshare/nsjail or microVM)
-- [ ] Measure snapshot/rollback latency on Linux (`unshare -rm cargo run -p runvault-runtime --example sandbox_bench`) and record in COMPETITIVE_BENCHMARKS.md
-- [ ] Wire sandbox egress through `runvault proxy` automatically
-- [ ] `sandbox gc` for discarded uppers
+- [x] Namespace isolation option for `sandbox exec` (`--isolate`: user+mount+pid ns)
+- [x] Wire sandbox egress through `runvault proxy` (`exec --egress` injects HTTPS_PROXY/SSL_CERT_FILE)
+- [x] `sandbox gc` for discarded uppers
+- [ ] Measure snapshot/rollback latency on Linux (`unshare -rm cargo run -p runvault-runtime --release --example sandbox_bench`) and record in COMPETITIVE_BENCHMARKS.md
+- [ ] Network namespace + veth for exec isolation (deferred: needs ADR-004, bare --net severs egress)
+- [ ] MicroVM decision (Firecracker vs gVisor vs namespaces) — ADR-004, gates cold-start <200ms claim
