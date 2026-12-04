@@ -1856,6 +1856,7 @@ dependencies = [
  "clap",
  "hyper",
  "runvault-engine",
+ "runvault-runtime",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -1896,6 +1897,17 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "webpki-roots",
+]
+
+[[package]]
+name = "runvault-runtime"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

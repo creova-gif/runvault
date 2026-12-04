@@ -1,0 +1,65 @@
+"""RunVault Python SDK — thin wrapper over the `runvault` CLI.
+
+Phase-2a surface: sandbox filesystem snapshots/rollback (OverlayFS).
+Process isolation is NOT yet provided; treat exec() as trusted-code
+filesystem sandboxing only.
+
+Usage:
+    from runvault import Sandbox
+    sb = Sandbox.create("my-task")
+    sb.exec(["python", "train.py"])
+    sb.snapshot("before-eval")
+    sb.exec(["python", "train.py", "--more-data"])
+    sb.rollback(1)   # restore snapshot seq 1
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import List, Optional
+
+
+class Sandbox:
+    def __init__(self, sandbox_id: str) -> None:
+        self.id = sandbox_id
+
+    @staticmethod
+    def _run(args: List[str]) -> subprocess.CompletedProcess:
+        return subprocess.run(["runvault", *args], check=True, capture_output=True, text=True)
+
+    @classmethod
+    def create(cls, label: str = "") -> "Sandbox":
+        out = cls._run(["sandbox", "create", "--label", label])
+        return cls(out.stdout.strip())
+
+    @classmethod
+    def list(cls) -> List[str]:
+        out = cls._run(["sandbox", "list"])
+        return [l for l in out.stdout.splitlines() if l.strip()]
+
+    @classmethod
+    def open(cls, sandbox_id: str) -> "Sandbox":
+        return cls(sandbox_id)
+
+    def snapshot(self, label: str = "") -> int:
+        out = self._run(["sandbox", "snapshot", self.id, "--label", label])
+        # "snapshot seq=N label=..."
+        for tok in out.stdout.split():
+            if tok.startswith("seq="):
+                return int(tok.split("=", 1)[1])
+        raise RuntimeError(f"could not parse snapshot output: {out.stdout!r}")
+
+    def rollback(self, seq: int) -> None:
+        self._run(["sandbox", "rollback", self.id, str(seq)])
+
+    def snapshots(self) -> List[dict]:
+        out = self._run(["sandbox", "snapshots", self.id])
+        return [{"seq": int(l.split()[0].lstrip("#"))} for l in out.stdout.splitlines() if l.strip()]
+
+    def exec(self, argv: List[str], check: bool = True) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["runvault", "sandbox", "exec", self.id, *argv],
+            check=check,
+        )

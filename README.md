@@ -6,12 +6,28 @@
 - **Portfolio Strategy:** [00 - Startup & Open-Source Cross-Project Strategy](https://docs.google.com/document/d/12Wpg5mMGnjnl2uhMBTOR0QqRzQj8kwfzTLpvLoRuB5Q/edit?usp=drivesdk&ouid=110227624285917376281)
 - **Standards:** See `AGENTS.md`, `PROJECT_SPEC.md`, and `TASKS.md`.
 
-## Status: Phase 1 — broker wedge (implemented)
+## Status: Phase 1 complete + Phase-2a filesystem sandbox
 
 RunVault today is a **zero-secret egress credential broker**: a local proxy
 that injects vault-held credentials into allowlisted origins so agents never
-see them, with hash-chained audit receipts. The sandbox/runtime layer is
-phase 2 (see `docs/adr/001-broker-first-wedge.md`).
+see them, with hash-chained audit receipts. Phase-2a adds an **OverlayFS
+copy-on-write sandbox filesystem** (`runvault-runtime`, ADR-003): O(1)
+snapshots and rollback via upper-directory rotation. Process/VM isolation
+is phase-2b — `sandbox exec` is filesystem CoW only, not a security boundary.
+
+### Sandbox quickstart (Linux, needs `unshare -rm` or CAP_SYS_ADMIN)
+
+```bash
+runvault sandbox create --label my-task   # prints sandbox id
+runvault sandbox exec <id> -- touch hello.txt
+runvault sandbox snapshot <id> --label before-eval
+runvault sandbox exec <id> -- sh -c 'echo changed > hello.txt'
+runvault sandbox rollback <id> 1          # restores snapshot seq 1
+runvault sandbox snapshots <id>
+```
+
+Python SDK: `sdk/runvault.py` (`Sandbox.create/exec/snapshot/rollback`).
+Latency benchmark (Linux): `unshare -rm cargo run -p runvault-runtime --release --example sandbox_bench`.
 
 ### Quickstart
 

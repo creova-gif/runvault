@@ -1,0 +1,208 @@
+//! Sandbox lifecycle: create / snapshot / rollback / exec over OverlayFS.
+//!
+//! Layout under `<root>/sandboxes/<id>/`:
+//! ```text
+//!   lower/          read-only base image (empty dir in v1)
+//!   upper/          live writable layer (rotated on snapshot/rollback)
+//!   work/           overlayfs workdir (must share fs with upper)
+//!   merged/         mount point — the sandbox-visible filesystem
+//!   snaps/<seq>/    preserved upper dirs + meta.json (outside merged view)
+//! ```
+
+use crate::overlay::{is_mounted, OverlayMount};
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SnapshotMeta {
+    pub seq: u64,
+    pub label: String,
+    pub unix_ts: i64,
+}
+
+pub struct Sandbox {
+    pub id: String,
+    pub dir: PathBuf,
+}
+
+impl Sandbox {
+    pub fn sandboxes_root(root: &Path) -> PathBuf {
+        root.join("sandboxes")
+    }
+
+    /// Allocate a new sandbox and mount its overlay.
+    pub fn create(root: &Path, label: &str) -> Result<Self> {
+        let id = format!(
+            "sb-{}-{}",
+            chrono::Utc::now().format("%Y%m%d%H%M%S"),
+            uuidish()
+        );
+        let dir = Self::sandboxes_root(root).join(&id);
+        for sub in ["lower", "upper", "work", "merged", "snaps"] {
+            fs::create_dir_all(dir.join(sub))
+                .with_context(|| format!("create {}/{}", dir.display(), sub))?;
+        }
+        fs::write(
+            dir.join("meta.json"),
+            serde_json::json!({"id": id, "label": label, "created_unix_ts": chrono::Utc::now().timestamp()}).to_string(),
+        )?;
+        Self::mount_at(&dir)?;
+        Ok(Self { id, dir })
+    }
+
+    /// Open an existing sandbox by id (does not mount).
+    pub fn open(root: &Path, id: &str) -> Result<Self> {
+        let dir = Self::sandboxes_root(root).join(id);
+        if !dir.join("merged").is_dir() {
+            bail!(
+                "no sandbox {id} under {}",
+                Self::sandboxes_root(root).display()
+            );
+        }
+        Ok(Self {
+            id: id.to_string(),
+            dir,
+        })
+    }
+
+    pub fn list(root: &Path) -> Result<Vec<String>> {
+        let base = Self::sandboxes_root(root);
+        if !base.is_dir() {
+            return Ok(vec![]);
+        }
+        let mut ids = vec![];
+        for e in fs::read_dir(&base)? {
+            let e = e?;
+            if e.path().join("merged").is_dir() {
+                ids.push(e.file_name().to_string_lossy().into_owned());
+            }
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
+    fn mount_at(dir: &Path) -> Result<()> {
+        // The mount must outlive this struct: forget it so Drop doesn't
+        // immediately unmount. Kernel mounts persist after process exit.
+        let m = OverlayMount::mount(
+            &dir.join("lower"),
+            &dir.join("upper"),
+            &dir.join("work"),
+            &dir.join("merged"),
+        )?;
+        std::mem::forget(m);
+        Ok(())
+    }
+
+    /// Workdir must be empty for overlayfs; reset it.
+    fn reset_work(dir: &Path) -> Result<()> {
+        let work = dir.join("work");
+        if work.exists() {
+            fs::remove_dir_all(&work)?;
+        }
+        fs::create_dir_all(&work)?;
+        Ok(())
+    }
+
+    fn unmount_at(dir: &Path) -> Result<()> {
+        if is_mounted(&dir.join("merged")) {
+            let m = OverlayMount {
+                merged: dir.join("merged"),
+                upper: dir.join("upper"),
+                work: dir.join("work"),
+                lower: dir.join("lower"),
+            };
+            m.unmount()?;
+        }
+        Ok(())
+    }
+
+    /// Snapshot current FS state. O(1): rotates the upper dir.
+    pub fn snapshot(&self, label: &str) -> Result<SnapshotMeta> {
+        let seq = self.next_seq()?;
+        Self::unmount_at(&self.dir)?;
+        let snap_dir = self.dir.join("snaps").join(seq.to_string());
+        fs::create_dir_all(&snap_dir)?;
+        fs::rename(self.dir.join("upper"), snap_dir.join("upper"))?;
+        fs::create_dir_all(self.dir.join("upper"))?;
+        Self::reset_work(&self.dir)?;
+        Self::mount_at(&self.dir)?;
+        let meta = SnapshotMeta {
+            seq,
+            label: label.to_string(),
+            unix_ts: chrono::Utc::now().timestamp(),
+        };
+        fs::write(
+            snap_dir.join("meta.json"),
+            serde_json::to_string_pretty(&meta)?,
+        )?;
+        Ok(meta)
+    }
+
+    /// Roll back to snapshot `seq`, discarding all later writes.
+    pub fn rollback(&self, seq: u64) -> Result<()> {
+        let snap_upper = self.dir.join("snaps").join(seq.to_string()).join("upper");
+        if !snap_upper.is_dir() {
+            bail!("no snapshot {seq} for sandbox {}", self.id);
+        }
+        Self::unmount_at(&self.dir)?;
+        // Preserve the discarded live upper for forensics, then restore.
+        let discarded = self
+            .dir
+            .join("snaps")
+            .join(format!("discarded-{}", chrono::Utc::now().timestamp()));
+        fs::create_dir_all(&discarded)?;
+        if self.dir.join("upper").read_dir()?.next().is_some() {
+            fs::rename(self.dir.join("upper"), discarded.join("upper"))?;
+        }
+        fs::rename(&snap_upper, self.dir.join("upper"))?;
+        Self::reset_work(&self.dir)?;
+        Self::mount_at(&self.dir)?;
+        Ok(())
+    }
+
+    /// List snapshot metadata, ascending by seq.
+    pub fn snapshots(&self) -> Result<Vec<SnapshotMeta>> {
+        let snaps = self.dir.join("snaps");
+        let mut out = vec![];
+        if !snaps.is_dir() {
+            return Ok(out);
+        }
+        for e in fs::read_dir(&snaps)? {
+            let e = e?;
+            let meta_path = e.path().join("meta.json");
+            if meta_path.is_file() {
+                let m: SnapshotMeta = serde_json::from_str(&fs::read_to_string(&meta_path)?)?;
+                out.push(m);
+            }
+        }
+        out.sort_by_key(|m| m.seq);
+        Ok(out)
+    }
+
+    /// Run a command inside the merged view. cwd = merged.
+    /// v1: no process isolation — trusted-code filesystem sandbox only.
+    pub fn exec(&self, program: &str, args: &[String]) -> Result<std::process::ExitStatus> {
+        Command::new(program)
+            .args(args)
+            .current_dir(self.dir.join("merged"))
+            .status()
+            .with_context(|| format!("exec {program}"))
+    }
+
+    fn next_seq(&self) -> Result<u64> {
+        Ok(self.snapshots()?.last().map(|m| m.seq + 1).unwrap_or(1))
+    }
+}
+
+fn uuidish() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let n = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(0);
+    format!("{:08x}", n)
+}

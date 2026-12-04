@@ -67,6 +67,12 @@ enum Cmd {
         #[command(subcommand)]
         cmd: ReceiptCmd,
     },
+    /// Phase-2a: OverlayFS copy-on-write sandbox filesystem (ADR-003).
+    /// Filesystem snapshots only — not yet a process/VM isolation boundary.
+    Sandbox {
+        #[command(subcommand)]
+        cmd: SandboxCmd,
+    },
 }
 
 #[derive(Subcommand)]
@@ -100,6 +106,33 @@ enum ReceiptCmd {
     },
 }
 
+#[derive(Subcommand)]
+enum SandboxCmd {
+    /// Create a sandbox and mount its overlay filesystem.
+    Create {
+        #[arg(long, default_value = "")]
+        label: String,
+    },
+    /// List sandboxes under ~/.runvault/sandboxes.
+    List,
+    /// Snapshot a sandbox's filesystem (O(1) upper-dir rotation).
+    Snapshot {
+        id: String,
+        #[arg(long, default_value = "")]
+        label: String,
+    },
+    /// Roll back a sandbox to a snapshot seq, discarding later writes.
+    Rollback { id: String, seq: u64 },
+    /// List snapshots for a sandbox.
+    Snapshots { id: String },
+    /// Run a command inside the sandbox's merged filesystem.
+    Exec {
+        id: String,
+        #[arg(trailing_var_arg = true, required = true)]
+        cmd: Vec<String>,
+    },
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     tracing_subscriber::fmt()
@@ -123,7 +156,55 @@ async fn main() -> Result<()> {
         Cmd::Caps { policy } => cmd_caps(policy.as_path()),
         Cmd::Demo => cmd_demo(),
         Cmd::Receipt { cmd } => cmd_receipt(cmd),
+        Cmd::Sandbox { cmd } => cmd_sandbox(cmd),
     }
+}
+
+fn rv_root() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".runvault")
+}
+
+fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
+    use runvault_runtime::sandbox::Sandbox;
+    let root = rv_root();
+    match cmd {
+        SandboxCmd::Create { label } => {
+            let sb = Sandbox::create(&root, &label)
+                .context("sandbox create (needs overlayfs; try `unshare -rm runvault ...`)")?;
+            println!("{}", sb.id);
+        }
+        SandboxCmd::List => {
+            for id in Sandbox::list(&root)? {
+                println!("{id}");
+            }
+        }
+        SandboxCmd::Snapshot { id, label } => {
+            let sb = Sandbox::open(&root, &id)?;
+            let meta = sb.snapshot(&label)?;
+            println!("snapshot seq={} label={:?}", meta.seq, meta.label);
+        }
+        SandboxCmd::Rollback { id, seq } => {
+            let sb = Sandbox::open(&root, &id)?;
+            sb.rollback(seq)?;
+            println!("rolled back {id} to snapshot {seq}");
+        }
+        SandboxCmd::Snapshots { id } => {
+            let sb = Sandbox::open(&root, &id)?;
+            for m in sb.snapshots()? {
+                println!("#{} {} {}", m.seq, m.unix_ts, m.label);
+            }
+        }
+        SandboxCmd::Exec { id, cmd } => {
+            let sb = Sandbox::open(&root, &id)?;
+            let (prog, args) = cmd.split_first().context("empty command")?;
+            let status = sb.exec(prog, args)?;
+            std::process::exit(status.code().unwrap_or(1));
+        }
+    }
+    Ok(())
 }
 
 fn cmd_init() -> Result<()> {

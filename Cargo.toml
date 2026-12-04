@@ -1,6 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/runvault-engine", "crates/runvault-cli"]
+members = [
+    "crates/runvault-engine",
+    "crates/runvault-cli",
+    "crates/runvault-runtime",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +14,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 runvault-engine = { path = "crates/runvault-engine" }
+runvault-runtime = { path = "crates/runvault-runtime" }
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
