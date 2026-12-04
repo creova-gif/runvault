@@ -1,0 +1,16 @@
+/* RunVault console — phosphor dark theme.
+   Tokens: docs/design/tokens.css (single source of truth). */
+@import "../../docs/design/tokens.css";
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+code, .mono { font-family: var(--font-mono); }
