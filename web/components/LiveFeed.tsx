@@ -1,21 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { TapeEntry } from "@/app/api/tape/route";
-
-// Verdict contract (DESIGN_SYSTEM.md): color + icon + label, never color alone.
-// Tape action mapping: inject -> allow (credential brokered), allow -> passthrough,
-// deny -> deny.
-const ACTION_VERDICT: Record<TapeEntry["action"], { label: string; color: string; icon: string }> = {
-  inject: { label: "INJECT", color: "var(--color-success)", icon: "✓" },
-  allow: { label: "PASS", color: "var(--color-passthrough)", icon: "→" },
-  deny: { label: "DENY", color: "var(--color-danger)", icon: "✕" },
-};
-
-function fmtTime(ts: string) {
-  const d = new Date(ts);
-  return d.toLocaleTimeString("en-GB", { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
-}
+import type { TapeEntry } from "@/lib/types";
+import { ACTION_VERDICT, fmtTime } from "@/lib/verdict";
 
 function ReceiptRow({ e }: { e: TapeEntry }) {
   const v = ACTION_VERDICT[e.action] ?? ACTION_VERDICT.allow;

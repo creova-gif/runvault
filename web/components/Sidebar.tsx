@@ -2,7 +2,7 @@ import Link from "next/link";
 
 const NAV = [
   { href: "/live", label: "Live egress" },
-  { href: "/receipts", label: "Receipts", planned: true },
+  { href: "/receipts", label: "Receipts" },
   { href: "/policy", label: "Policy", planned: true },
   { href: "/scopes", label: "Scopes", planned: true },
   { href: "/simulate", label: "Simulate", planned: true },
