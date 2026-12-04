@@ -150,10 +150,16 @@ impl Sandbox {
         }
         Self::unmount_at(&self.dir)?;
         // Preserve the discarded live upper for forensics, then restore.
-        let discarded = self
-            .dir
-            .join("snaps")
-            .join(format!("discarded-{}", chrono::Utc::now().timestamp()));
+        // Timestamp alone collides within one second — add nanos + seq.
+        let discarded = self.dir.join("snaps").join(format!(
+            "discarded-{}-{}-{}",
+            chrono::Utc::now().timestamp(),
+            seq,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.subsec_nanos())
+                .unwrap_or(0)
+        ));
         fs::create_dir_all(&discarded)?;
         if self.dir.join("upper").read_dir()?.next().is_some() {
             fs::rename(self.dir.join("upper"), discarded.join("upper"))?;
