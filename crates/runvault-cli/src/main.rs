@@ -127,13 +127,21 @@ enum SandboxCmd {
     Snapshots { id: String },
     /// Run a command inside the sandbox's merged filesystem.
     /// --isolate adds Linux user/mount/pid namespace isolation (phase-2b).
+    /// --egress points the command's proxy env vars at `runvault proxy`
+    /// (broker must already be running on --proxy, default 127.0.0.1:8787).
     Exec {
         id: String,
         #[arg(long)]
         isolate: bool,
+        #[arg(long)]
+        egress: bool,
+        #[arg(long, default_value = "127.0.0.1:8787")]
+        proxy: String,
         #[arg(trailing_var_arg = true, required = true)]
         cmd: Vec<String>,
     },
+    /// Garbage-collect discarded rollback uppers for a sandbox.
+    Gc { id: String },
 }
 
 #[tokio::main]
@@ -200,15 +208,42 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
                 println!("#{} {} {}", m.seq, m.unix_ts, m.label);
             }
         }
-        SandboxCmd::Exec { id, isolate, cmd } => {
+        SandboxCmd::Exec {
+            id,
+            isolate,
+            egress,
+            proxy,
+            cmd,
+        } => {
             let sb = Sandbox::open(&root, &id)?;
             let (prog, args) = cmd.split_first().context("empty command")?;
-            let status = if isolate {
-                sb.exec_isolated(prog, args)?
+            let env = if egress {
+                vec![
+                    ("HTTPS_PROXY".to_string(), format!("http://{proxy}")),
+                    ("HTTP_PROXY".to_string(), format!("http://{proxy}")),
+                    (
+                        "SSL_CERT_FILE".to_string(),
+                        rv_root()
+                            .join("ca")
+                            .join("ca.pem")
+                            .to_string_lossy()
+                            .into_owned(),
+                    ),
+                ]
             } else {
-                sb.exec(prog, args)?
+                vec![]
+            };
+            let status = if isolate {
+                sb.exec_isolated(prog, args, &env)?
+            } else {
+                sb.exec_env(prog, args, &env)?
             };
             std::process::exit(status.code().unwrap_or(1));
+        }
+        SandboxCmd::Gc { id } => {
+            let sb = Sandbox::open(&root, &id)?;
+            let freed = sb.gc()?;
+            println!("freed {} bytes of discarded uppers", freed);
         }
     }
     Ok(())

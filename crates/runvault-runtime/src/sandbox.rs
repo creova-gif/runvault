@@ -186,11 +186,21 @@ impl Sandbox {
     /// Run a command inside the merged view. cwd = merged.
     /// v1 default: filesystem CoW only, no isolation.
     pub fn exec(&self, program: &str, args: &[String]) -> Result<std::process::ExitStatus> {
-        Command::new(program)
-            .args(args)
+        self.exec_env(program, args, &[])
+    }
+
+    /// Like `exec` but with extra environment variables (e.g. proxy egress).
+    pub fn exec_env(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+    ) -> Result<std::process::ExitStatus> {
+        let mut cmd = Command::new(program);
+        cmd.args(args)
             .current_dir(self.dir.join("merged"))
-            .status()
-            .with_context(|| format!("exec {program}"))
+            .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        cmd.status().with_context(|| format!("exec {program}"))
     }
 
     /// Run a command in user+mount+pid namespaces (`unshare -Urm --fork
@@ -200,6 +210,7 @@ impl Sandbox {
         &self,
         program: &str,
         args: &[String],
+        env: &[(String, String)],
     ) -> Result<std::process::ExitStatus> {
         if !cfg!(target_os = "linux") {
             bail!("exec_isolated requires Linux user namespaces");
@@ -214,14 +225,49 @@ impl Sandbox {
         ])
         .arg(program)
         .args(args)
-        .current_dir(self.dir.join("merged"));
+        .current_dir(self.dir.join("merged"))
+        .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         cmd.status()
             .with_context(|| format!("exec_isolated {program}"))
+    }
+
+    /// Remove forensic `snaps/discarded-*` dirs left by rollbacks.
+    /// Returns bytes freed.
+    pub fn gc(&self) -> Result<u64> {
+        let snaps = self.dir.join("snaps");
+        let mut freed = 0u64;
+        if !snaps.is_dir() {
+            return Ok(0);
+        }
+        for e in fs::read_dir(&snaps)? {
+            let e = e?;
+            if e.file_name().to_string_lossy().starts_with("discarded-") {
+                freed += dir_size(&e.path())?;
+                fs::remove_dir_all(e.path())?;
+            }
+        }
+        Ok(freed)
     }
 
     fn next_seq(&self) -> Result<u64> {
         Ok(self.snapshots()?.last().map(|m| m.seq + 1).unwrap_or(1))
     }
+}
+
+fn dir_size(path: &Path) -> Result<u64> {
+    let mut total = 0u64;
+    if path.is_dir() {
+        for e in fs::read_dir(path)? {
+            let e = e?;
+            let p = e.path();
+            if p.is_dir() {
+                total += dir_size(&p)?;
+            } else {
+                total += e.metadata()?.len();
+            }
+        }
+    }
+    Ok(total)
 }
 
 fn uuidish() -> String {

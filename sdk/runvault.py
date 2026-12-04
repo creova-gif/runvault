@@ -58,8 +58,26 @@ class Sandbox:
         out = self._run(["sandbox", "snapshots", self.id])
         return [{"seq": int(l.split()[0].lstrip("#"))} for l in out.stdout.splitlines() if l.strip()]
 
-    def exec(self, argv: List[str], check: bool = True) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            ["runvault", "sandbox", "exec", self.id, *argv],
-            check=check,
-        )
+    def exec(
+        self,
+        argv: List[str],
+        check: bool = True,
+        isolate: bool = False,
+        egress: bool = False,
+        proxy: str = "127.0.0.1:8787",
+    ) -> subprocess.CompletedProcess:
+        args = ["runvault", "sandbox", "exec", self.id]
+        if isolate:
+            args.append("--isolate")
+        if egress:
+            args += ["--egress", "--proxy", proxy]
+        args += argv
+        return subprocess.run(args, check=check)
+
+    def gc(self) -> int:
+        out = self._run(["sandbox", "gc", self.id])
+        # "freed N bytes of discarded uppers"
+        for tok in out.stdout.split():
+            if tok.isdigit():
+                return int(tok)
+        return 0
