@@ -2,7 +2,7 @@
 
 - **File:** "RunVault — Brand, Design System & Product"
 - **URL:** https://app.paper.design/file/01M8Z2PQAJN0DMEE8DRDV9995F
-- **Created:** 2026-12 (design v0.1); pages + boards 17–22 added v0.2
+- **Created:** 2026-12 (design v0.1); pages + boards 17–26 added v0.2
 - **Pages:** `00 — Cover & Index` (p-1-0) · `01 — Brand & Foundations`
   (p-2-0) · `02 — System & UX` (p-3-0) · `03 — Product Surfaces`
   (p-4-0) · `04 — Growth & Handoff` (p-5-0)
@@ -37,6 +37,11 @@
 | 20 | Auth & Onboarding | SSO-first sign-in, first-run checklist, role matrix |
 | 21 | Admin, Billing & Org | Members/roles, usage & billing, security & data |
 | 22 | Alerts & Edge States | Deny-burst alert, offline, empty, permission states |
+| 23 | Site: Product & How It Works | Marketing nav + 3-step product story + terminal CTA |
+| 24 | Site: Security & Trust | Trust-center pillars + honest compliance posture |
+| 25 | Site: Docs & Developers | Docs shell, quickstart, CLI/policy/API cards |
+| 26 | Site: About, Contact & Legal | Mission, contact channels, legal index |
+| 27 | Site: Changelog, Status & Resources | Changelog, status components, resources, use cases |
 
 ## Known gaps (honest register)
 
