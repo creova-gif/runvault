@@ -63,12 +63,15 @@ class Sandbox:
         argv: List[str],
         check: bool = True,
         isolate: bool = False,
+        runtime: str = "local",
         egress: bool = False,
         proxy: str = "127.0.0.1:8787",
     ) -> subprocess.CompletedProcess:
         args = ["runvault", "sandbox", "exec", self.id]
         if isolate:
             args.append("--isolate")
+        if runtime != "local":
+            args += ["--runtime", runtime]
         if egress:
             args += ["--egress", "--proxy", proxy]
         args += argv

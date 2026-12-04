@@ -133,6 +133,9 @@ enum SandboxCmd {
         id: String,
         #[arg(long)]
         isolate: bool,
+        /// Isolation runtime tier (ADR-004). `local` = namespaces.
+        #[arg(long)]
+        runtime: Option<String>,
         #[arg(long)]
         egress: bool,
         #[arg(long, default_value = "127.0.0.1:8787")]
@@ -211,6 +214,7 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
         SandboxCmd::Exec {
             id,
             isolate,
+            runtime,
             egress,
             proxy,
             cmd,
@@ -233,10 +237,10 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
             } else {
                 vec![]
             };
-            let status = if isolate {
-                sb.exec_isolated(prog, args, &env)?
-            } else {
-                sb.exec_env(prog, args, &env)?
+            let status = match runtime.as_deref() {
+                Some(rt) => sb.exec_tiered(rt, prog, args, &env)?,
+                None if isolate => sb.exec_tiered("local", prog, args, &env)?,
+                None => sb.exec_env(prog, args, &env)?,
             };
             std::process::exit(status.code().unwrap_or(1));
         }

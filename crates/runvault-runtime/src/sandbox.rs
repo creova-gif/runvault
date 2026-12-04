@@ -189,6 +189,23 @@ impl Sandbox {
         self.exec_env(program, args, &[])
     }
 
+    /// Run under the selected isolation runtime (ADR-004).
+    /// `local` = namespaces; `gvisor`/`firecracker` are reserved tiers.
+    pub fn exec_tiered(
+        &self,
+        runtime: &str,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+    ) -> Result<std::process::ExitStatus> {
+        match runtime {
+            "local" => self.exec_isolated(program, args, env),
+            "gvisor" => bail!("gvisor runtime not yet implemented (ADR-004 tier 2)"),
+            "firecracker" => bail!("firecracker runtime deferred to hosted tier (ADR-004 tier 3)"),
+            other => bail!("unknown runtime {other:?} (expected local|gvisor|firecracker)"),
+        }
+    }
+
     /// Like `exec` but with extra environment variables (e.g. proxy egress).
     pub fn exec_env(
         &self,
