@@ -25,5 +25,7 @@ jobs:
         run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo test -p runvault-runtime --test overlayfs
       - name: sandbox latency bench (root, informational)
         run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo run -p runvault-runtime --release --example sandbox_bench
+      - name: sandbox start bench (root, informational)
+        run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo run -p runvault-runtime --release --example start_bench
       - name: audit
         run: cargo install cargo-audit --locked && cargo audit
