@@ -4,7 +4,6 @@
 #![cfg(target_os = "linux")]
 
 use runvault_runtime::sandbox::Sandbox;
-use std::io::Write;
 use std::path::Path;
 
 fn try_create(root: &Path) -> Option<Sandbox> {
