@@ -44,3 +44,20 @@ Reproduce: `cargo test -p runvault-engine`.
 - MITM handshake overhead vs direct TLS to same origin.
 - Throughput under concurrent connections (proxy is single-threaded
   LocalSet in phase 1 — a known scaling limitation, documented in proxy.rs).
+
+## E6f — sandbox snapshot/rollback latency (OverlayFS, ADR-003)
+
+Command: `cargo run -p runvault-runtime --release --example sandbox_bench`
+Environment: GitHub Actions `ubuntu-latest` runner, root,
+OverlayFS upper-dir rotation (umount+rename+mount per op), 50 iterations
+each, ~1KB writes between ops. Date: 2026-12-04 (CI run 47351929946).
+**Lab/synthetic — single shared runner, not production hardware.**
+
+| Op | n | p50 | p95 | max |
+|---|---|---|---|---|
+| snapshot | 50 | **6.13ms** | 6.54ms | 7.12ms |
+| rollback | 50 | **5.85ms** | 7.12ms | 7.90ms |
+
+Rollback <100ms gate: **PASS with ~17x headroom** on this hardware.
+Cold/warm *sandbox start* (<200ms/<50ms) still unmeasured — that measures
+runtime bring-up (namespaces/gVisor/Firecracker per ADR-004), not FS CoW.

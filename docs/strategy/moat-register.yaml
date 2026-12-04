@@ -34,13 +34,13 @@ moats:
     hypothesis: Incumbent snapshots interrupt streams or bill memory;
       transactional rollback is the real perf moat
     capabilities: [phase2-runtime, checkpoint-rollback]
-    maturity: M2
-    status: in-progress
+    maturity: M3
+    status: verified-latency
     code_locations: [crates/runvault-runtime/, crates/runvault-cli/src/main.rs, sdk/runvault.py]
     acceptance_threshold: "cold <200ms warm <50ms rollback <100ms [re-measure before gate]"
-    latest_result: "OverlayFS upper-dir rotation implemented (ADR-003):
-      snapshot/rollback = umount+rename+mount; Linux-gated tests +
-      sandbox_bench example added; latency NOT yet measured on Linux —
-      gate stays open until CI numbers exist"
-    risks: [requires runtime selection; unproven,
-      exec() is filesystem-COW only, no process isolation yet]
+    latest_result: "OverlayFS upper-dir rotation verified on Linux CI
+      (GH Actions ubuntu-latest, run 47351929946): snapshot p50=6.13ms,
+      rollback p50=5.85ms — rollback gate PASS ~17x headroom (lab/synthetic).
+      Cold/warm start still unmeasured pending runtime bring-up bench"
+    risks: [cold-start unverified, single shared-runner numbers,
+      exec() isolation is namespaces-only until gvisor tier lands]
