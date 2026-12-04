@@ -63,3 +63,17 @@
   --duration-fast: 120ms; --duration-base: 200ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
+
+/* Light theme (marketing site) — semantic overrides on paper grounds.
+   Verdict hues stay identical; verdict chips use ink grounds for contrast. */
+.theme-light {
+  --color-bg: var(--color-paper);
+  --color-surface: var(--color-ink-50);
+  --color-surface-2: var(--color-paper-2);
+  --color-border: var(--color-ink-200);
+  --color-border-strong: var(--color-ink-300);
+  --color-text: var(--color-ink-950);
+  --color-text-muted: var(--color-ink-500);
+  --color-text-faint: var(--color-ink-400);
+  --color-accent: var(--color-signal);
+}

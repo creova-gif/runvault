@@ -26,11 +26,16 @@ Product") and target routes.
 
 ## Marketing site (runvault.dev) — light theme
 
-| Page | Paper board | Status |
-|---|---|---|
-| Homepage hero + problem/broker/evidence | 13 — Marketing Site | designed |
-| Pricing (3 tiers) | 14 | designed |
-| How-it-works, Security, Docs, CLI ref | — | spec only, IA defined |
+| Page | Route | Paper board | Status |
+|---|---|---|---|
+| Homepage hero + problem/broker/evidence | `/` | 13 — Marketing Site | implemented |
+| How it works (3-step + pipeline + CTA) | `/how-it-works` | 23 | implemented |
+| Security & trust posture | `/security` | 24 | implemented |
+| Docs quickstart | `/docs` | 25 | implemented |
+| CLI command reference | `/cli` | 12 + 25 | implemented |
+| Pricing (3 tiers) | `/pricing` | 14 | implemented |
+| Changelog | `/changelog` | 27 | implemented |
+| About/contact/legal, blog, status page | `/about`, `/blog`, `/status` | 26–27 | deferred |
 
 ## Explicitly deferred (do not design as shipped)
 
