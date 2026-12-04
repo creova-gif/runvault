@@ -5,7 +5,7 @@
 use runvault_runtime::sandbox::Sandbox;
 use std::time::Instant;
 
-fn pct(v: &mut Vec<f64>, q: f64) -> f64 {
+fn pct(v: &mut [f64], q: f64) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v[((v.len() - 1) as f64 * q) as usize]
 }
