@@ -61,3 +61,20 @@ each, ~1KB writes between ops. Date: 2026-12-04 (CI run 47351929946).
 Rollback <100ms gate: **PASS with ~17x headroom** on this hardware.
 Cold/warm *sandbox start* (<200ms/<50ms) still unmeasured — that measures
 runtime bring-up (namespaces/gVisor/Firecracker per ADR-004), not FS CoW.
+
+## E6g — sandbox start-path latency (ADR-003/004)
+
+Command: `cargo run -p runvault-runtime --release --example start_bench`
+Environment: GitHub Actions `ubuntu-latest`, root, OverlayFS, n=30.
+Date: 2026-12-04 (CI run 47352873351). **Lab/synthetic.**
+
+| Path | n | p50 | p95 |
+|---|---|---|---|
+| cold create (mkdir+mount) | 30 | **1.87ms** | 2.35ms |
+| warm exec (spawn+cwd) | 30 | **0.64ms** | 0.89ms |
+| warm restore (rollback+exec) | 30 | **6.32ms** | 8.52ms |
+
+Cold-start <200ms gate: **PASS ~100x headroom** (filesystem bring-up only —
+runtime/namespace bring-up and rootfs prep not yet included). Warm <50ms:
+**PASS**. These measure the `local` namespace tier; gVisor/Firecracker
+tiers will have their own start costs (ADR-004).
