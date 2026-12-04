@@ -184,13 +184,39 @@ impl Sandbox {
     }
 
     /// Run a command inside the merged view. cwd = merged.
-    /// v1: no process isolation — trusted-code filesystem sandbox only.
+    /// v1 default: filesystem CoW only, no isolation.
     pub fn exec(&self, program: &str, args: &[String]) -> Result<std::process::ExitStatus> {
         Command::new(program)
             .args(args)
             .current_dir(self.dir.join("merged"))
             .status()
             .with_context(|| format!("exec {program}"))
+    }
+
+    /// Run a command in user+mount+pid namespaces (`unshare -Urm --fork
+    /// --pid --mount-proc`). Writes still land in the same overlay upper —
+    /// CoW semantics preserved. Not a VM; kernel-shared. Linux only.
+    pub fn exec_isolated(
+        &self,
+        program: &str,
+        args: &[String],
+    ) -> Result<std::process::ExitStatus> {
+        if !cfg!(target_os = "linux") {
+            bail!("exec_isolated requires Linux user namespaces");
+        }
+        let mut cmd = Command::new("unshare");
+        cmd.args([
+            "-Urm", // user+mount ns, map root
+            "--fork",
+            "--pid",
+            "--mount-proc",
+            "--kill-child",
+        ])
+        .arg(program)
+        .args(args)
+        .current_dir(self.dir.join("merged"));
+        cmd.status()
+            .with_context(|| format!("exec_isolated {program}"))
     }
 
     fn next_seq(&self) -> Result<u64> {

@@ -126,8 +126,11 @@ enum SandboxCmd {
     /// List snapshots for a sandbox.
     Snapshots { id: String },
     /// Run a command inside the sandbox's merged filesystem.
+    /// --isolate adds Linux user/mount/pid namespace isolation (phase-2b).
     Exec {
         id: String,
+        #[arg(long)]
+        isolate: bool,
         #[arg(trailing_var_arg = true, required = true)]
         cmd: Vec<String>,
     },
@@ -197,10 +200,14 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
                 println!("#{} {} {}", m.seq, m.unix_ts, m.label);
             }
         }
-        SandboxCmd::Exec { id, cmd } => {
+        SandboxCmd::Exec { id, isolate, cmd } => {
             let sb = Sandbox::open(&root, &id)?;
             let (prog, args) = cmd.split_first().context("empty command")?;
-            let status = sb.exec(prog, args)?;
+            let status = if isolate {
+                sb.exec_isolated(prog, args)?
+            } else {
+                sb.exec(prog, args)?
+            };
             std::process::exit(status.code().unwrap_or(1));
         }
     }
