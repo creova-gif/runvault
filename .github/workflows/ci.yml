@@ -20,9 +20,10 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: test
         run: cargo test --workspace
-      - name: overlayfs tests (userns)
-        run: unshare -rm cargo test -p runvault-runtime --test overlayfs
-      - name: sandbox latency bench (userns, informational)
-        run: unshare -rm cargo run -p runvault-runtime --release --example sandbox_bench
+      - name: overlayfs tests (root)
+        # GH ubuntu runners block unprivileged userns; sudo has CAP_SYS_ADMIN.
+        run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo test -p runvault-runtime --test overlayfs
+      - name: sandbox latency bench (root, informational)
+        run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo run -p runvault-runtime --release --example sandbox_bench
       - name: audit
         run: cargo install cargo-audit --locked && cargo audit
