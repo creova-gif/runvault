@@ -78,3 +78,27 @@ Cold-start <200ms gate: **PASS ~100x headroom** (filesystem bring-up only —
 runtime/namespace bring-up and rootfs prep not yet included). Warm <50ms:
 **PASS**. These measure the `local` namespace tier; gVisor/Firecracker
 tiers will have their own start costs (ADR-004).
+
+## E6h — gVisor tier exec latency (ADR-004 tier 2)
+
+Smoke job in `.github/workflows/ci.yml` (`gvisor` job): real `runsc` +
+real overlayfs sandbox. Each `sandbox exec --runtime gvisor` is a full
+`runsc run` (OCI bundle create → start → wait → delete) against the
+sandbox's merged overlay as rootfs.
+Environment: GitHub Actions `ubuntu-latest`, root.
+Date: 2026-12-06 (CI run 47669524863). **Lab/synthetic — n=5, shared runner.**
+
+| Path | Result |
+|---|---|
+| gVisor exec `/bin/true` (full container lifecycle) | ~0.08–0.10s per exec |
+
+Notes:
+- Writes inside the container land in the sandbox overlay upper
+  (`--overlay2=none` disables gVisor's default rootfs tmpfs overlay), so
+  snapshot/rollback CoW semantics are preserved across tiers — verified
+  by the smoke test (`/f.txt` written under gVisor, read back via local exec).
+- ~80–100ms per exec is the *whole* `runsc run` lifecycle, not a warm
+  in-container exec; per-exec overhead inside a long-lived sandbox would
+  be lower but runsc's model is container-per-exec today.
+- Rootfs is the host-userland bind-mount stopgap (ADR-004 phase-2c
+  follow-up: real rootfs images).

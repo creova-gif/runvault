@@ -1,7 +1,8 @@
 # ADR-004: Sandbox isolation runtime — namespaces default, gVisor tier, Firecracker deferred
 
-- **Status:** Accepted (gVisor tier implemented 2026-12-04; Linux
-  verification pending — `runsc` absent on the macOS dev machine)
+- **Status:** Accepted (gVisor tier implemented and CI-verified
+  2026-12-06 — real `runsc` smoke job passes; ~80–100ms per full
+  container-lifecycle exec, see COMPETITIVE_BENCHMARKS.md E6h)
 - **Date:** 2026-12-04
 - **Deciders:** RunVault engineering
 - **Supersedes:** none (extends ADR-003)
@@ -53,8 +54,9 @@ only justified by the hosted multi-tenant SKU.
   "sandboxed" unqualified.
 - `Sandbox::exec_isolated` gains a runtime selector; the OverlayFS
   snapshot/rollback path is unchanged across tiers.
-- gVisor tier requires `runsc` detection in `doctor` and a rootfs story
-  (phase-2c).
+- gVisor tier requires `runsc` detection in `doctor` (done) and a rootfs
+  story (phase-2c — current v1 bind-mounts host userland dirs read-only
+  into the container; real rootfs images remain the follow-up).
 - Cold-start claims remain **unverified** until `sandbox_bench` and a
   runtime-start benchmark run on Linux CI — no perf numbers may be
   published before then (E6 gate).
