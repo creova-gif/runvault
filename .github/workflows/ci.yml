@@ -63,4 +63,9 @@ jobs:
             ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/echo hello-from-gvisor
             ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/sh -c "echo persisted > /f.txt"
             ./target/debug/runvault sandbox exec "$ID" -- cat f.txt
+            echo "--- gvisor exec latency (informational) ---"
+            for i in 1 2 3 4 5; do
+              /usr/bin/time -f "gvisor exec /bin/true: %e s" \
+                ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/true
+            done
           '
