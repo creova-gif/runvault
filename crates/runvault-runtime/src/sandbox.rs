@@ -339,8 +339,12 @@ impl Sandbox {
         )?;
 
         // runsc run = create+start+wait; propagates the container exit code.
+        // --overlay2=none: gVisor's rootfs tmpfs overlay is on by default and
+        // would discard rootfs writes on exit — we need them to land in the
+        // sandbox's overlay upper so snapshot/rollback semantics hold.
         let mut cmd = Command::new("runsc");
-        cmd.arg("--root")
+        cmd.arg("--overlay2=none")
+            .arg("--root")
             .arg(self.dir.join("gvstate"))
             .arg("run")
             .arg("--bundle")
