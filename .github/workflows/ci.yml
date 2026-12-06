@@ -58,7 +58,7 @@ jobs:
             set -e
             mkdir -p /tmp/rv-gv
             cd "'"$GITHUB_WORKSPACE"'"
-            ID=$(./target/debug/runvault sandbox create gvtest)
+            ID=$(./target/debug/runvault sandbox create --label gvtest)
             echo "sandbox: $ID"
             ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/echo hello-from-gvisor
             ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/sh -c "echo persisted > /f.txt"
