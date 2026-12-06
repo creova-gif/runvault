@@ -233,10 +233,9 @@ impl Sandbox {
         let bundle = self.dir.join("gvbundle");
         fs::create_dir_all(&bundle)?;
         fs::create_dir_all(self.dir.join("gvstate"))?;
-        let rootfs = bundle.join("rootfs");
-        if !rootfs.exists() {
-            std::os::unix::fs::symlink(self.dir.join("merged"), &rootfs)?;
-        }
+        // runsc's gofer does not follow a symlinked rootfs, so point
+        // root.path at the merged overlay directly (absolute path).
+        let rootfs_path = self.dir.join("merged");
         let cid = format!("{}-{}", self.id, uuidish());
         let mut proc_args: Vec<String> = vec![program.to_string()];
         proc_args.extend(args.iter().cloned());
@@ -313,7 +312,7 @@ impl Sandbox {
                 },
                 "rlimits": [{"type": "RLIMIT_NOFILE", "hard": 1024, "soft": 1024}]
             },
-            "root": {"path": "rootfs", "readonly": false},
+            "root": {"path": rootfs_path.to_string_lossy(), "readonly": false},
             "hostname": "runvault",
             "mounts": mounts,
             "linux": {
