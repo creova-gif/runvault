@@ -29,3 +29,33 @@ jobs:
         run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo run -p runvault-runtime --release --example start_bench
       - name: audit
         run: cargo install cargo-audit --locked && cargo audit
+
+  gvisor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: install runsc
+        run: |
+          curl -fsSL -o /tmp/runsc https://storage.googleapis.com/gvisor/releases/release/latest/x86_64/runsc
+          chmod +x /tmp/runsc
+          sudo mv /tmp/runsc /usr/local/bin/runsc
+          runsc --version
+      - name: build
+        run: cargo build -p runvault
+      - name: gvisor exec smoke (root)
+        # Real runsc + real overlay: proves OCI bundle exec works and that
+        # writes inside the container still land in the sandbox upper dir
+        # (snapshot/rollback CoW preserved across tiers, ADR-004).
+        run: |
+          sudo env "PATH=$PATH" HOME=/tmp/rv-gv bash -c '
+            set -e
+            mkdir -p /tmp/rv-gv
+            cd "'"$GITHUB_WORKSPACE"'"
+            ID=$(./target/debug/runvault sandbox create gvtest)
+            echo "sandbox: $ID"
+            ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/echo hello-from-gvisor
+            ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/sh -c "echo persisted > /f.txt"
+            ./target/debug/runvault sandbox exec "$ID" -- cat f.txt
+          '

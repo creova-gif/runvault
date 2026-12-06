@@ -15,6 +15,8 @@
 - [x] Namespace isolation option for `sandbox exec` (`--isolate`: user+mount+pid ns)
 - [x] Wire sandbox egress through `runvault proxy` (`exec --egress` injects HTTPS_PROXY/SSL_CERT_FILE)
 - [x] `sandbox gc` for discarded uppers
-- [ ] Measure snapshot/rollback latency on Linux (`unshare -rm cargo run -p runvault-runtime --release --example sandbox_bench`) and record in COMPETITIVE_BENCHMARKS.md
-- [ ] Network namespace + veth for exec isolation (deferred: needs ADR-004, bare --net severs egress)
-- [ ] MicroVM decision (Firecracker vs gVisor vs namespaces) — ADR-004, gates cold-start <200ms claim
+- [x] Measure snapshot/rollback latency on Linux CI (sandbox_bench + start-latency bench; recorded in COMPETITIVE_BENCHMARKS.md)
+- [x] gVisor runtime tier implemented (`exec_gvisor` OCI bundle over merged overlay; ADR-004 tier 2)
+- [ ] gVisor tier verified on Linux CI with real `runsc` (smoke job)
+- [ ] Network namespace + veth for exec isolation (deferred: bare --net severs egress; needs veth+NAT plumbing)
+- [x] MicroVM decision — ADR-004: namespaces default, gVisor tier, Firecracker deferred to hosted SKU

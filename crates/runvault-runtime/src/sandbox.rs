@@ -251,6 +251,54 @@ impl Sandbox {
             .into_iter()
             .map(|(k, v)| format!("{k}={v}"))
             .collect();
+        // v1 rootfs story: `lower/` ships empty, so the merged view has no
+        // userland. Bind-mount the host's binary dirs + resolver read-only so
+        // containers can exec real binaries; writes still land in the overlay
+        // upper. Real rootfs images are the phase-2c follow-up (ADR-004).
+        const BINDS: &[(&str, &str, bool)] = &[
+            ("/usr", "/usr", true),
+            ("/lib", "/lib", true),
+            ("/lib64", "/lib64", true),
+            ("/bin", "/bin", true),
+            ("/sbin", "/sbin", true),
+            ("/etc/resolv.conf", "/etc/resolv.conf", false),
+        ];
+        let merged = self.dir.join("merged");
+        let mut bind_mounts = Vec::new();
+        for (dest, src, is_dir) in BINDS {
+            let dest_path = merged.join(dest.trim_start_matches('/'));
+            if *is_dir {
+                fs::create_dir_all(&dest_path)?;
+            } else {
+                fs::create_dir_all(dest_path.parent().unwrap_or(&merged))?;
+                if !dest_path.exists() {
+                    fs::write(&dest_path, b"")?;
+                }
+            }
+            if Path::new(src).exists() {
+                bind_mounts.push(serde_json::json!({
+                    "destination": dest,
+                    "type": "bind",
+                    "source": src,
+                    "options": ["rbind", "ro", "nosuid", "nodev"]
+                }));
+            }
+        }
+
+        let mut mounts = vec![
+            serde_json::json!({"destination": "/proc", "type": "proc", "source": "proc"}),
+            serde_json::json!({"destination": "/dev", "type": "tmpfs", "source": "tmpfs",
+                 "options": ["nosuid", "strictatime", "mode=755", "size=65536k"]}),
+            serde_json::json!({"destination": "/dev/pts", "type": "devpts",
+                 "source": "devpts", "options": ["nosuid", "noexec", "newinstance", "ptmxmode=0666", "mode=0620"]}),
+            serde_json::json!({"destination": "/dev/shm", "type": "tmpfs", "source": "shm",
+                 "options": ["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"]}),
+            serde_json::json!({"destination": "/dev/mqueue", "type": "mqueue", "source": "mqueue",
+                 "options": ["nosuid", "noexec", "nodev"]}),
+            serde_json::json!({"destination": "/sys", "type": "sysfs", "source": "sysfs",
+                 "options": ["nosuid", "noexec", "nodev", "ro"]}),
+        ];
+        mounts.extend(bind_mounts);
         let config = serde_json::json!({
             "ociVersion": "1.0.2",
             "process": {
@@ -267,19 +315,7 @@ impl Sandbox {
             },
             "root": {"path": "rootfs", "readonly": false},
             "hostname": "runvault",
-            "mounts": [
-                {"destination": "/proc", "type": "proc", "source": "proc"},
-                {"destination": "/dev", "type": "tmpfs", "source": "tmpfs",
-                 "options": ["nosuid", "strictatime", "mode=755", "size=65536k"]},
-                {"destination": "/dev/pts", "type": "devpts",
-                 "source": "devpts", "options": ["nosuid", "noexec", "newinstance", "ptmxmode=0666", "mode=0620"]},
-                {"destination": "/dev/shm", "type": "tmpfs", "source": "shm",
-                 "options": ["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"]},
-                {"destination": "/dev/mqueue", "type": "mqueue", "source": "mqueue",
-                 "options": ["nosuid", "noexec", "nodev"]},
-                {"destination": "/sys", "type": "sysfs", "source": "sysfs",
-                 "options": ["nosuid", "noexec", "nodev", "ro"]}
-            ],
+            "mounts": mounts,
             "linux": {
                 "resources": {"devices": [{"allow": false, "access": "rwm"}]},
                 "namespaces": [
