@@ -206,10 +206,121 @@ impl Sandbox {
     ) -> Result<std::process::ExitStatus> {
         match runtime {
             "local" => self.exec_isolated(program, args, env),
-            "gvisor" => bail!("gvisor runtime not yet implemented (ADR-004 tier 2)"),
+            "gvisor" => self.exec_gvisor(program, args, env),
             "firecracker" => bail!("firecracker runtime deferred to hosted tier (ADR-004 tier 3)"),
             other => bail!("unknown runtime {other:?} (expected local|gvisor|firecracker)"),
         }
+    }
+
+    /// Run under gVisor (`runsc`) — ADR-004 tier 2. The sandbox's merged
+    /// overlay is used directly as the OCI rootfs, so writes still land in
+    /// the same upper dir and snapshot/rollback semantics are preserved.
+    /// Requires Linux + `runsc` on PATH (rootless or root, per runsc config).
+    pub fn exec_gvisor(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+    ) -> Result<std::process::ExitStatus> {
+        if !cfg!(target_os = "linux") {
+            bail!("gvisor runtime requires Linux");
+        }
+        if Command::new("runsc").arg("--version").output().is_err() {
+            bail!("runsc not found on PATH — install gVisor or use --runtime local");
+        }
+
+        // OCI bundle: rootfs = merged overlay; config.json per OCI runtime spec.
+        let bundle = self.dir.join("gvbundle");
+        fs::create_dir_all(&bundle)?;
+        fs::create_dir_all(self.dir.join("gvstate"))?;
+        let rootfs = bundle.join("rootfs");
+        if !rootfs.exists() {
+            std::os::unix::fs::symlink(self.dir.join("merged"), &rootfs)?;
+        }
+        let cid = format!("{}-{}", self.id, uuidish());
+        let mut proc_args: Vec<String> = vec![program.to_string()];
+        proc_args.extend(args.iter().cloned());
+        let mut env_map = std::collections::BTreeMap::new();
+        for (k, v) in std::env::vars() {
+            env_map.insert(k, v);
+        }
+        for (k, v) in env {
+            env_map.insert(k.clone(), v.clone());
+        }
+        let env_json: Vec<String> = env_map
+            .into_iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect();
+        let config = serde_json::json!({
+            "ociVersion": "1.0.2",
+            "process": {
+                "terminal": false,
+                "user": {"uid": 0, "gid": 0},
+                "args": proc_args,
+                "env": env_json,
+                "cwd": "/",
+                "capabilities": {
+                    "bounding": [], "effective": [], "inheritable": [],
+                    "permitted": [], "ambient": []
+                },
+                "rlimits": [{"type": "RLIMIT_NOFILE", "hard": 1024, "soft": 1024}]
+            },
+            "root": {"path": "rootfs", "readonly": false},
+            "hostname": "runvault",
+            "mounts": [
+                {"destination": "/proc", "type": "proc", "source": "proc"},
+                {"destination": "/dev", "type": "tmpfs", "source": "tmpfs",
+                 "options": ["nosuid", "strictatime", "mode=755", "size=65536k"]},
+                {"destination": "/dev/pts", "type": "devpts",
+                 "source": "devpts", "options": ["nosuid", "noexec", "newinstance", "ptmxmode=0666", "mode=0620"]},
+                {"destination": "/dev/shm", "type": "tmpfs", "source": "shm",
+                 "options": ["nosuid", "noexec", "nodev", "mode=1777", "size=65536k"]},
+                {"destination": "/dev/mqueue", "type": "mqueue", "source": "mqueue",
+                 "options": ["nosuid", "noexec", "nodev"]},
+                {"destination": "/sys", "type": "sysfs", "source": "sysfs",
+                 "options": ["nosuid", "noexec", "nodev", "ro"]}
+            ],
+            "linux": {
+                "resources": {"devices": [{"allow": false, "access": "rwm"}]},
+                "namespaces": [
+                    {"type": "pid"}, {"type": "network"}, {"type": "ipc"},
+                    {"type": "uts"}, {"type": "mount"}
+                ],
+                "maskedPaths": [
+                    "/proc/acpi", "/proc/asound", "/proc/kcore", "/proc/keys",
+                    "/proc/latency_stats", "/proc/timer_list", "/proc/timer_stats",
+                    "/proc/sched_debug", "/proc/scsi", "/sys/firmware",
+                    "/sys/devices/virtual/powercap"
+                ],
+                "readonlyPaths": [
+                    "/proc/bus", "/proc/fs", "/proc/irq", "/proc/sys",
+                    "/proc/sysrq-trigger"
+                ]
+            }
+        });
+        fs::write(
+            bundle.join("config.json"),
+            serde_json::to_string_pretty(&config)?,
+        )?;
+
+        // runsc run = create+start+wait; propagates the container exit code.
+        let mut cmd = Command::new("runsc");
+        cmd.arg("--root")
+            .arg(self.dir.join("gvstate"))
+            .arg("run")
+            .arg("--bundle")
+            .arg(&bundle)
+            .arg(&cid);
+        let status = cmd.status().with_context(|| format!("runsc run {cid}"))?;
+        // Best-effort cleanup of the container state.
+        let _ = Command::new("runsc")
+            .arg("--root")
+            .arg(self.dir.join("gvstate"))
+            .arg("delete")
+            .arg("--force")
+            .arg(&cid)
+            .status();
+        Ok(status)
     }
 
     /// Like `exec` but with extra environment variables (e.g. proxy egress).

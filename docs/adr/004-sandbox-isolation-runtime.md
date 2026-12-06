@@ -1,6 +1,7 @@
 # ADR-004: Sandbox isolation runtime — namespaces default, gVisor tier, Firecracker deferred
 
-- **Status:** Accepted
+- **Status:** Accepted (gVisor tier implemented 2026-12-04; Linux
+  verification pending — `runsc` absent on the macOS dev machine)
 - **Date:** 2026-12-04
 - **Deciders:** RunVault engineering
 - **Supersedes:** none (extends ADR-003)

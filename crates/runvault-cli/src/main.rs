@@ -398,6 +398,20 @@ fn cmd_doctor() -> Result<()> {
         check("proxy reachable", reachable, "is `runvault proxy` running?");
     }
 
+    // Informational: gVisor tier availability (ADR-004). Never fails doctor.
+    let runsc = std::process::Command::new("runsc")
+        .arg("--version")
+        .output()
+        .is_ok();
+    println!(
+        "info runsc (gvisor tier): {}",
+        if runsc {
+            "present"
+        } else {
+            "absent — `sandbox exec --runtime gvisor` unavailable"
+        }
+    );
+
     if ok {
         println!("doctor: all checks passed");
         Ok(())
