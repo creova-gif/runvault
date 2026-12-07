@@ -55,8 +55,10 @@ only justified by the hosted multi-tenant SKU.
 - `Sandbox::exec_isolated` gains a runtime selector; the OverlayFS
   snapshot/rollback path is unchanged across tiers.
 - gVisor tier requires `runsc` detection in `doctor` (done) and a rootfs
-  story (phase-2c — current v1 bind-mounts host userland dirs read-only
-  into the container; real rootfs images remain the follow-up).
+  story — v1 shipped 2026-12-06: `sandbox create --rootfs <dir|tarball>`
+  seeds `lower/` before the overlay mounts, and `exec_gvisor` skips the
+  host-userland bind mounts when a real rootfs is present. Empty-lower
+  sandboxes keep the read-only host bind-mount stopgap.
 - Cold-start claims remain **unverified** until `sandbox_bench` and a
   runtime-start benchmark run on Linux CI — no perf numbers may be
   published before then (E6 gate).

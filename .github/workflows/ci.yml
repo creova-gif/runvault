@@ -49,6 +49,17 @@ jobs:
           runsc --version
       - name: build
         run: cargo build -p runvault
+      - name: build test rootfs
+        # Minimal real rootfs for --rootfs coverage: static busybox only.
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq busybox-static
+          mkdir -p /tmp/rv-rootfs/bin /tmp/rv-rootfs/etc
+          BB=$(ls /bin/busybox* /usr/bin/busybox* 2>/dev/null | head -1)
+          sudo cp "$BB" /tmp/rv-rootfs/bin/busybox
+          sudo chmod 755 /tmp/rv-rootfs/bin/busybox
+          ln -sf busybox /tmp/rv-rootfs/bin/sh
+          ln -sf busybox /tmp/rv-rootfs/bin/cat
+          tar -cf /tmp/rv-rootfs.tar -C /tmp/rv-rootfs .
       - name: gvisor exec smoke (root)
         # Real runsc + real overlay: proves OCI bundle exec works and that
         # writes inside the container still land in the sandbox upper dir
@@ -68,4 +79,12 @@ jobs:
               /usr/bin/time -f "gvisor exec /bin/true: %e s" \
                 ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/true
             done
+
+            echo "--- rootfs image smoke (dir + tarball) ---"
+            RID=$(./target/debug/runvault sandbox create --label rvfs --rootfs /tmp/rv-rootfs)
+            ./target/debug/runvault sandbox exec --runtime gvisor "$RID" -- /bin/sh -c "echo rootfs-ok > /r.txt && cat /r.txt"
+            ./target/debug/runvault sandbox exec "$RID" -- cat r.txt
+            TID=$(./target/debug/runvault sandbox create --label rvtar --rootfs /tmp/rv-rootfs.tar)
+            ./target/debug/runvault sandbox exec --runtime gvisor "$TID" -- /bin/sh -c "echo tar-ok > /t.txt"
+            ./target/debug/runvault sandbox exec "$TID" -- cat t.txt
           '

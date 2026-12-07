@@ -35,6 +35,13 @@ impl Sandbox {
 
     /// Allocate a new sandbox and mount its overlay.
     pub fn create(root: &Path, label: &str) -> Result<Self> {
+        Self::create_with_rootfs(root, label, None)
+    }
+
+    /// Allocate a new sandbox, optionally seeding `lower/` from a rootfs
+    /// (directory copied in, or tarball extracted — phase-2c, ADR-004).
+    /// Must be populated before the overlay mounts.
+    pub fn create_with_rootfs(root: &Path, label: &str, rootfs: Option<&Path>) -> Result<Self> {
         let id = format!(
             "sb-{}-{}",
             chrono::Utc::now().format("%Y%m%d%H%M%S"),
@@ -45,12 +52,24 @@ impl Sandbox {
             fs::create_dir_all(dir.join(sub))
                 .with_context(|| format!("create {}/{}", dir.display(), sub))?;
         }
+        if let Some(src) = rootfs {
+            populate_lower(&dir.join("lower"), src)?;
+        }
         fs::write(
             dir.join("meta.json"),
-            serde_json::json!({"id": id, "label": label, "created_unix_ts": chrono::Utc::now().timestamp()}).to_string(),
+            serde_json::json!({"id": id, "label": label, "created_unix_ts": chrono::Utc::now().timestamp(), "has_rootfs": rootfs.is_some()}).to_string(),
         )?;
         Self::mount_at(&dir)?;
         Ok(Self { id, dir })
+    }
+
+    /// True when `lower/` was seeded with a real rootfs image.
+    pub fn has_rootfs(&self) -> bool {
+        self.dir
+            .join("lower")
+            .read_dir()
+            .map(|mut d| d.next().is_some())
+            .unwrap_or(false)
     }
 
     /// Open an existing sandbox by id (does not mount).
@@ -250,10 +269,11 @@ impl Sandbox {
             .into_iter()
             .map(|(k, v)| format!("{k}={v}"))
             .collect();
-        // v1 rootfs story: `lower/` ships empty, so the merged view has no
-        // userland. Bind-mount the host's binary dirs + resolver read-only so
-        // containers can exec real binaries; writes still land in the overlay
-        // upper. Real rootfs images are the phase-2c follow-up (ADR-004).
+        // v1 rootfs story: when `lower/` is empty the merged view has no
+        // userland, so bind-mount the host's binary dirs + resolver read-only.
+        // With a real rootfs image (`--rootfs`, phase-2c) the image provides
+        // the userland and no host binds are added. Writes land in the
+        // overlay upper either way (ADR-004).
         const BINDS: &[(&str, &str, bool)] = &[
             ("/usr", "/usr", true),
             ("/lib", "/lib", true),
@@ -264,23 +284,27 @@ impl Sandbox {
         ];
         let merged = self.dir.join("merged");
         let mut bind_mounts = Vec::new();
-        for (dest, src, is_dir) in BINDS {
-            let dest_path = merged.join(dest.trim_start_matches('/'));
-            if *is_dir {
-                fs::create_dir_all(&dest_path)?;
-            } else {
-                fs::create_dir_all(dest_path.parent().unwrap_or(&merged))?;
-                if !dest_path.exists() {
-                    fs::write(&dest_path, b"")?;
+        // Real rootfs image supplies the userland — host binds only for the
+        // empty-lower v1 stopgap.
+        if !self.has_rootfs() {
+            for (dest, src, is_dir) in BINDS {
+                let dest_path = merged.join(dest.trim_start_matches('/'));
+                if *is_dir {
+                    fs::create_dir_all(&dest_path)?;
+                } else {
+                    fs::create_dir_all(dest_path.parent().unwrap_or(&merged))?;
+                    if !dest_path.exists() {
+                        fs::write(&dest_path, b"")?;
+                    }
                 }
-            }
-            if Path::new(src).exists() {
-                bind_mounts.push(serde_json::json!({
-                    "destination": dest,
-                    "type": "bind",
-                    "source": src,
-                    "options": ["rbind", "ro", "nosuid", "nodev"]
-                }));
+                if Path::new(src).exists() {
+                    bind_mounts.push(serde_json::json!({
+                        "destination": dest,
+                        "type": "bind",
+                        "source": src,
+                        "options": ["rbind", "ro", "nosuid", "nodev"]
+                    }));
+                }
             }
         }
 
@@ -441,6 +465,42 @@ fn dir_size(path: &Path) -> Result<u64> {
         }
     }
     Ok(total)
+}
+
+/// Seed `lower/` from a rootfs source: a directory (copied recursively,
+/// symlinks preserved via `cp -a`) or a tarball (`tar -xf`, compression
+/// auto-detected). Runs before the overlay mounts.
+fn populate_lower(lower: &Path, src: &Path) -> Result<()> {
+    if !src.exists() {
+        bail!("rootfs source {} does not exist", src.display());
+    }
+    if src.is_dir() {
+        let status = Command::new("cp")
+            .args(["-a"])
+            .arg(format!("{}/.", src.display()))
+            .arg(lower)
+            .status()
+            .context("cp -a rootfs")?;
+        if !status.success() {
+            bail!("cp -a rootfs exited {status}");
+        }
+    } else {
+        // Tarball: let system tar auto-detect compression (gz/bz2/xz/zstd).
+        let status = Command::new("tar")
+            .args(["-xf"])
+            .arg(src)
+            .arg("-C")
+            .arg(lower)
+            .status()
+            .context("tar -xf rootfs")?;
+        if !status.success() {
+            bail!("tar -xf rootfs exited {status}");
+        }
+    }
+    if lower.read_dir()?.next().is_none() {
+        bail!("rootfs source {} produced an empty lower/", src.display());
+    }
+    Ok(())
 }
 
 fn uuidish() -> String {

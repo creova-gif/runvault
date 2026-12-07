@@ -18,5 +18,6 @@
 - [x] Measure snapshot/rollback latency on Linux CI (sandbox_bench + start-latency bench; recorded in COMPETITIVE_BENCHMARKS.md)
 - [x] gVisor runtime tier implemented (`exec_gvisor` OCI bundle over merged overlay; ADR-004 tier 2)
 - [x] gVisor tier verified on Linux CI with real `runsc` (smoke job: OCI exec + overlay-upper write persistence)
+- [x] Rootfs images (phase-2c v1): `sandbox create --rootfs <dir|tarball>` seeds `lower/`; gVisor skips host bind-mounts when a real rootfs is present; CI smoke covers busybox rootfs via dir + tarball
 - [ ] Network namespace + veth for exec isolation (deferred: bare --net severs egress; needs veth+NAT plumbing)
 - [x] MicroVM decision — ADR-004: namespaces default, gVisor tier, Firecracker deferred to hosted SKU

@@ -30,8 +30,11 @@ class Sandbox:
         return subprocess.run(["runvault", *args], check=True, capture_output=True, text=True)
 
     @classmethod
-    def create(cls, label: str = "") -> "Sandbox":
-        out = cls._run(["sandbox", "create", "--label", label])
+    def create(cls, label: str = "", rootfs: Optional[str] = None) -> "Sandbox":
+        args = ["sandbox", "create", "--label", label]
+        if rootfs:
+            args += ["--rootfs", rootfs]
+        out = cls._run(args)
         return cls(out.stdout.strip())
 
     @classmethod

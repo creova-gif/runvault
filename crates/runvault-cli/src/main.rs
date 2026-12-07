@@ -109,9 +109,13 @@ enum ReceiptCmd {
 #[derive(Subcommand)]
 enum SandboxCmd {
     /// Create a sandbox and mount its overlay filesystem.
+    /// --rootfs seeds the read-only lower layer from a directory or
+    /// tarball (phase-2c, ADR-004) — gives the sandbox a real userland.
     Create {
         #[arg(long, default_value = "")]
         label: String,
+        #[arg(long)]
+        rootfs: Option<PathBuf>,
     },
     /// List sandboxes under ~/.runvault/sandboxes.
     List,
@@ -185,8 +189,8 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
     use runvault_runtime::sandbox::Sandbox;
     let root = rv_root();
     match cmd {
-        SandboxCmd::Create { label } => {
-            let sb = Sandbox::create(&root, &label)
+        SandboxCmd::Create { label, rootfs } => {
+            let sb = Sandbox::create_with_rootfs(&root, &label, rootfs.as_deref())
                 .context("sandbox create (needs overlayfs; try `unshare -rm runvault ...`)")?;
             println!("{}", sb.id);
         }
