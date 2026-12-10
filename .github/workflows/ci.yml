@@ -27,6 +27,8 @@ jobs:
         run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo run -p runvault-runtime --release --example sandbox_bench
       - name: sandbox start bench (root, informational)
         run: sudo env "PATH=$PATH" "HOME=$HOME" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" cargo run -p runvault-runtime --release --example start_bench
+      - name: build
+        run: cargo build -p runvault
       - name: netns exec smoke (root)
         # Per-exec netns+veth with no NAT: verify (a) egress proxy env points
         # at the veth gateway, (b) direct internet egress fails (no route),
