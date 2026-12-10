@@ -428,7 +428,8 @@ impl Sandbox {
 
         const HOST_IP: &str = "10.77.0.1";
         const SB_IP: &str = "10.77.0.2";
-        let suffix = format!("{:08x}", nanos());
+        // IFNAMSIZ is 16 bytes incl. NUL — keep names <=15 chars.
+        let suffix = format!("{:08x}", (nanos() & 0xFFFF_FFFF) as u32);
         let ns = format!("rv{suffix}");
         let veth_h = format!("rvh{suffix}");
         let veth_s = format!("rvs{suffix}");
