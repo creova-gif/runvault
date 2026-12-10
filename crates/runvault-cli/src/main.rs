@@ -142,6 +142,13 @@ enum SandboxCmd {
         runtime: Option<String>,
         #[arg(long)]
         egress: bool,
+        /// Run in a dedicated netns+veth with no NAT — the only reachable
+        /// host address is the veth gateway (Linux, needs root). With
+        /// --egress, proxy env vars point at the gateway; without it the
+        /// sandbox is fully offline. Env-var bypass is impossible: there is
+        /// simply no route off-host.
+        #[arg(long)]
+        netns: bool,
         #[arg(long, default_value = "127.0.0.1:8787")]
         proxy: String,
         #[arg(trailing_var_arg = true, required = true)]
@@ -220,12 +227,15 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
             isolate,
             runtime,
             egress,
+            netns,
             proxy,
             cmd,
         } => {
             let sb = Sandbox::open(&root, &id)?;
             let (prog, args) = cmd.split_first().context("empty command")?;
-            let env = if egress {
+            // netns sets its own proxy vars pointing at the veth gateway —
+            // don't also inject the host-loopback ones.
+            let env = if egress && !netns {
                 vec![
                     ("HTTPS_PROXY".to_string(), format!("http://{proxy}")),
                     ("HTTP_PROXY".to_string(), format!("http://{proxy}")),
@@ -238,13 +248,31 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
                             .into_owned(),
                     ),
                 ]
+            } else if netns {
+                vec![(
+                    "SSL_CERT_FILE".to_string(),
+                    rv_root()
+                        .join("ca")
+                        .join("ca.pem")
+                        .to_string_lossy()
+                        .into_owned(),
+                )]
             } else {
                 vec![]
             };
-            let status = match runtime.as_deref() {
-                Some(rt) => sb.exec_tiered(rt, prog, args, &env)?,
-                None if isolate => sb.exec_tiered("local", prog, args, &env)?,
-                None => sb.exec_env(prog, args, &env)?,
+            let status = if netns {
+                if runtime.is_some() {
+                    anyhow::bail!(
+                        "--netns is only supported with the local exec path (no --runtime)"
+                    );
+                }
+                sb.exec_netns(prog, args, &env, egress.then_some(proxy.as_str()))?
+            } else {
+                match runtime.as_deref() {
+                    Some(rt) => sb.exec_tiered(rt, prog, args, &env)?,
+                    None if isolate => sb.exec_tiered("local", prog, args, &env)?,
+                    None => sb.exec_env(prog, args, &env)?,
+                }
             };
             std::process::exit(status.code().unwrap_or(1));
         }

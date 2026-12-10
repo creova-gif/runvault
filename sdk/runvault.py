@@ -68,6 +68,7 @@ class Sandbox:
         isolate: bool = False,
         runtime: str = "local",
         egress: bool = False,
+        netns: bool = False,
         proxy: str = "127.0.0.1:8787",
     ) -> subprocess.CompletedProcess:
         args = ["runvault", "sandbox", "exec", self.id]
@@ -77,6 +78,8 @@ class Sandbox:
             args += ["--runtime", runtime]
         if egress:
             args += ["--egress", "--proxy", proxy]
+        if netns:
+            args.append("--netns")
         args += argv
         return subprocess.run(args, check=check)
 

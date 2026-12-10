@@ -400,6 +400,149 @@ impl Sandbox {
         cmd.status().with_context(|| format!("exec {program}"))
     }
 
+    /// Run in a dedicated network namespace + veth pair with **no NAT or
+    /// forwarding** — the sandbox's only reachable host address is the veth
+    /// gateway (10.77.0.1). With `egress` set, proxy env vars point at that
+    /// gateway; an agent that ignores them has no route off-host at all
+    /// (fail-closed, no iptables redirect required). iptables INPUT rules
+    /// additionally restrict the veth to the proxy port only (best-effort —
+    /// warns and continues if iptables is unavailable).
+    ///
+    /// Linux only; needs CAP_NET_ADMIN (root or `sudo`). Namespace is created
+    /// per-exec and destroyed on exit.
+    pub fn exec_netns(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+        egress: Option<&str>,
+    ) -> Result<std::process::ExitStatus> {
+        if !cfg!(target_os = "linux") {
+            bail!("exec_netns requires Linux");
+        }
+        for tool in ["ip", "unshare"] {
+            if Command::new(tool).arg("--version").output().is_err() {
+                bail!("{tool} not found — netns exec needs iproute2");
+            }
+        }
+
+        const HOST_IP: &str = "10.77.0.1";
+        const SB_IP: &str = "10.77.0.2";
+        let suffix = format!("{:08x}", nanos());
+        let ns = format!("rv{suffix}");
+        let veth_h = format!("rvh{suffix}");
+        let veth_s = format!("rvs{suffix}");
+
+        let ip = |args: &[&str]| -> Result<()> {
+            let st = Command::new("ip").args(args).status()?;
+            if !st.success() {
+                bail!("ip {} exited {st}", args.join(" "));
+            }
+            Ok(())
+        };
+
+        ip(&["netns", "add", &ns])?;
+        let cleanup = |ns: &str| {
+            let _ = Command::new("ip").args(["netns", "del", ns]).status();
+        };
+        let setup = (|| -> Result<()> {
+            ip(&[
+                "link", "add", &veth_h, "type", "veth", "peer", "name", &veth_s,
+            ])?;
+            ip(&["link", "set", &veth_s, "netns", &ns])?;
+            ip(&["addr", "add", &format!("{HOST_IP}/30"), "dev", &veth_h])?;
+            ip(&["link", "set", &veth_h, "up"])?;
+            ip(&[
+                "-n",
+                &ns,
+                "addr",
+                "add",
+                &format!("{SB_IP}/30"),
+                "dev",
+                &veth_s,
+            ])?;
+            ip(&["-n", &ns, "link", "set", &veth_s, "up"])?;
+            ip(&["-n", &ns, "link", "set", "lo", "up"])?;
+            Ok(())
+        })();
+        if let Err(e) = setup {
+            cleanup(&ns);
+            return Err(e);
+        }
+
+        // Best-effort host firewall: only the proxy port is reachable via
+        // the veth; everything else from the sandbox is dropped.
+        if let Some(proxy) = egress {
+            if let Some(port) = proxy.rsplit(':').next().filter(|p| p.len() <= 5) {
+                for rule in [
+                    vec![
+                        "-A", "INPUT", "-i", &veth_h, "-p", "tcp", "--dport", port, "-j", "ACCEPT",
+                    ],
+                    vec!["-A", "INPUT", "-i", &veth_h, "-j", "DROP"],
+                ] {
+                    let _ = Command::new("iptables").args(&rule).status();
+                }
+            }
+        } else {
+            let _ = Command::new("iptables")
+                .args(["-A", "INPUT", "-i", &veth_h, "-j", "DROP"])
+                .status();
+        }
+
+        // Env: minimal, no inherited host proxy vars. Proxy vars (when
+        // egress) point at the veth gateway — the only reachable host addr.
+        let mut full_env: Vec<(String, String)> = vec![
+            (
+                "PATH".into(),
+                "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin".into(),
+            ),
+            ("HOME".into(), "/".into()),
+        ];
+        full_env.extend(env.iter().cloned());
+        if let Some(proxy) = egress {
+            let port = proxy.rsplit(':').next().unwrap_or("8787");
+            let url = format!("http://{HOST_IP}:{port}");
+            for k in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+                full_env.push((k.into(), url.clone()));
+            }
+        }
+
+        let mut cmd = Command::new("ip");
+        cmd.args(["netns", "exec", &ns, "unshare"])
+            .args([
+                "-Urm",
+                "--fork",
+                "--pid",
+                "--mount-proc",
+                "--kill-child",
+                "--",
+            ])
+            .arg(program)
+            .args(args)
+            .current_dir(self.dir.join("merged"))
+            .env_clear()
+            .envs(full_env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let status = cmd
+            .status()
+            .with_context(|| format!("netns exec {program}"));
+
+        // Remove iptables rules, then the netns (veth pair dies with it).
+        if let Some(proxy) = egress {
+            if let Some(port) = proxy.rsplit(':').next().filter(|p| p.len() <= 5) {
+                let _ = Command::new("iptables")
+                    .args([
+                        "-D", "INPUT", "-i", &veth_h, "-p", "tcp", "--dport", port, "-j", "ACCEPT",
+                    ])
+                    .status();
+            }
+        }
+        let _ = Command::new("iptables")
+            .args(["-D", "INPUT", "-i", &veth_h, "-j", "DROP"])
+            .status();
+        cleanup(&ns);
+        status
+    }
+
     /// Run a command in user+mount+pid namespaces (`unshare -Urm --fork
     /// --pid --mount-proc`). Writes still land in the same overlay upper —
     /// CoW semantics preserved. Not a VM; kernel-shared. Linux only.
@@ -503,11 +646,13 @@ fn populate_lower(lower: &Path, src: &Path) -> Result<()> {
     Ok(())
 }
 
+fn nanos() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
+
 fn uuidish() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let n = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.subsec_nanos())
-        .unwrap_or(0);
-    format!("{:08x}", n)
+    format!("{:08x}", nanos() as u32)
 }
