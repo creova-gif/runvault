@@ -4,7 +4,7 @@
 
 ## Moat-Driven Engineering Checklist
 - **Primary moat(s) strengthened** (Process Power / Proprietary Resources / Switching Costs / Counter-Positioning / Brand Trust / Network Effects / Scale Economies):
-- **Moat Register updated (`docs/strategy/moat_register.yaml`)?** [ ] Yes / [ ] N/A
+- **Moat Register updated (`docs/strategy/moat-register.yaml`)?** [ ] Yes / [ ] N/A
 - **Moat maturity gate impact (`M0–M6`):**
 
 ## Verification & Benchmarking Evidence

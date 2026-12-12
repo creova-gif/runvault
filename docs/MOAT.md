@@ -35,4 +35,4 @@ Every production run and verified output compounds proprietary benchmarks, custo
 - **24 Hours (AI Coding Agent Clone):** Basic UI, generic REST endpoints, and superficial LLM prompt wrappers.
 - **1 Week (Small Team):** Local schema validation, basic CLI, and synthetic demo fixtures.
 - **3 Months (Funded Engineering Team):** Partial integrations and multi-tenant auth, but still lacking real-world edge-case hardening, regulatory/protocol acceptance, and held-out benchmark suites.
-- **Multi-Year Defensible Core:** Compounding authorized operational intelligence, verified domain benchmarks, institutional trust/audit acceptance, and cross-workflow switching value documented in `docs/strategy/moat_register.yaml`.
+- **Multi-Year Defensible Core:** Compounding authorized operational intelligence, verified domain benchmarks, institutional trust/audit acceptance, and cross-workflow switching value documented in `docs/strategy/moat-register.yaml`.
