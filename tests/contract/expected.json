@@ -1,0 +1,112 @@
+{
+  "policies": [
+    {
+      "policy": "github-scope-allow",
+      "requests": [
+        {
+          "name": "exact scope origin injects",
+          "origin": "https://api.github.com",
+          "scope": "github_ro",
+          "verdict": "inject"
+        },
+        {
+          "name": "scope origin http does not inject",
+          "origin": "http://api.github.com",
+          "scope": null,
+          "verdict": "passthrough"
+        },
+        {
+          "name": "unmatched origin passthrough",
+          "origin": "https://example.com",
+          "scope": null,
+          "verdict": "passthrough"
+        },
+        {
+          "name": "wildcard deny host",
+          "origin": "https://db.internal.corp",
+          "scope": null,
+          "verdict": "deny"
+        },
+        {
+          "name": "exact deny host",
+          "origin": "https://evil.example.com",
+          "scope": null,
+          "verdict": "deny"
+        },
+        {
+          "name": "deny host does not match suffix-lookalike",
+          "origin": "https://notinternal.corp",
+          "scope": null,
+          "verdict": "passthrough"
+        },
+        {
+          "name": "agent auth rejected even on scope",
+          "origin": "https://api.github.com",
+          "scope": "github_ro",
+          "verdict": "deny"
+        },
+        {
+          "name": "non-default port origin",
+          "origin": "https://api.github.com:8443",
+          "scope": null,
+          "verdict": "passthrough"
+        },
+        {
+          "name": "port 80 on https keeps port in origin",
+          "origin": "https://example.com:80",
+          "scope": null,
+          "verdict": "passthrough"
+        }
+      ]
+    },
+    {
+      "policy": "wildcard-scope-deny-default",
+      "requests": [
+        {
+          "name": "wildcard subdomain injects",
+          "origin": "https://api.example.com",
+          "scope": "corp_api",
+          "verdict": "inject"
+        },
+        {
+          "name": "wildcard apex injects",
+          "origin": "https://example.com",
+          "scope": "corp_api",
+          "verdict": "inject"
+        },
+        {
+          "name": "wildcard does not match deeper unrelated",
+          "origin": "https://api.example.com.evil.net",
+          "scope": null,
+          "verdict": "deny"
+        },
+        {
+          "name": "wildcard scheme not enforced",
+          "origin": "http://api.example.com",
+          "scope": "corp_api",
+          "verdict": "inject"
+        },
+        {
+          "name": "unmatched denied by default",
+          "origin": "https://other.org",
+          "scope": null,
+          "verdict": "deny"
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "entry_hash": "f6824cd2642dceb7b05a6a5413e88a758c0a7f1fe28ffdee4994aed351da091f",
+      "seq": 1
+    },
+    {
+      "entry_hash": "bba5c84cd62929b8ecfa7de6bad68ff83cbe93529077fce153caf02752fc8382",
+      "seq": 2
+    },
+    {
+      "entry_hash": "901460b6ee933a365ae0398e319c75d4595c32b85811f553ea836ae2ed4d5a94",
+      "seq": 3
+    }
+  ]
+}

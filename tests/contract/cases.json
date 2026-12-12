@@ -1,0 +1,107 @@
+{
+  "policies": [
+    {
+      "name": "github-scope-allow",
+      "policy": {
+        "scopes": [
+          {
+            "name": "github_ro",
+            "origins": ["https://api.github.com"],
+            "inject_header": "Authorization",
+            "vault_key": "github_ro_token",
+            "value_prefix": "Bearer "
+          },
+          {
+            "name": "npm_read",
+            "origins": ["https://registry.npmjs.org"],
+            "inject_header": "Authorization",
+            "vault_key": "npm_token"
+          }
+        ],
+        "passthrough_default": "allow",
+        "deny_hosts": ["*.internal.corp", "evil.example.com"],
+        "reject_agent_credentials": true
+      },
+      "requests": [
+        { "name": "exact scope origin injects", "method": "GET", "scheme": "https", "host": "api.github.com", "port": 443, "path": "/repos", "agent_has_auth": false },
+        { "name": "scope origin http does not inject", "method": "GET", "scheme": "http", "host": "api.github.com", "port": 80, "path": "/", "agent_has_auth": false },
+        { "name": "unmatched origin passthrough", "method": "GET", "scheme": "https", "host": "example.com", "port": 443, "path": "/", "agent_has_auth": false },
+        { "name": "wildcard deny host", "method": "GET", "scheme": "https", "host": "db.internal.corp", "port": 443, "path": "/", "agent_has_auth": false },
+        { "name": "exact deny host", "method": "GET", "scheme": "https", "host": "evil.example.com", "port": 443, "path": "/", "agent_has_auth": false },
+        { "name": "deny host does not match suffix-lookalike", "method": "GET", "scheme": "https", "host": "notinternal.corp", "port": 443, "path": "/", "agent_has_auth": false },
+        { "name": "agent auth rejected even on scope", "method": "GET", "scheme": "https", "host": "api.github.com", "port": 443, "path": "/", "agent_has_auth": true },
+        { "name": "non-default port origin", "method": "GET", "scheme": "https", "host": "api.github.com", "port": 8443, "path": "/", "agent_has_auth": false },
+        { "name": "port 80 on https keeps port in origin", "method": "GET", "scheme": "https", "host": "example.com", "port": 80, "path": "/", "agent_has_auth": false }
+      ]
+    },
+    {
+      "name": "wildcard-scope-deny-default",
+      "policy": {
+        "scopes": [
+          {
+            "name": "corp_api",
+            "origins": ["*.example.com"],
+            "inject_header": "Authorization",
+            "vault_key": "corp_token"
+          }
+        ],
+        "passthrough_default": "deny",
+        "reject_agent_credentials": false
+      },
+      "requests": [
+        { "name": "wildcard subdomain injects", "method": "GET", "scheme": "https", "host": "api.example.com", "port": 443, "path": "/v1", "agent_has_auth": true },
+        { "name": "wildcard apex injects", "method": "GET", "scheme": "https", "host": "example.com", "port": 443, "path": "/", "agent_has_auth": false },
+        { "name": "wildcard does not match deeper unrelated", "method": "GET", "scheme": "https", "host": "api.example.com.evil.net", "port": 443, "path": "/", "agent_has_auth": false },
+        { "name": "wildcard scheme not enforced", "method": "GET", "scheme": "http", "host": "api.example.com", "port": 80, "path": "/", "agent_has_auth": false },
+        { "name": "unmatched denied by default", "method": "GET", "scheme": "https", "host": "other.org", "port": 443, "path": "/", "agent_has_auth": false }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "seq": 1,
+      "ts": "2026-01-01T00:00:00+00:00",
+      "action": "inject",
+      "method": "GET",
+      "origin": "https://api.github.com",
+      "path": "/repos",
+      "scope": "github_ro",
+      "status": 200,
+      "bytes_out": 312,
+      "bytes_in": 18432,
+      "redactions": 2,
+      "deny_reason": null,
+      "prev_hash": "GENESIS"
+    },
+    {
+      "seq": 2,
+      "ts": "2026-01-01T00:00:01+00:00",
+      "action": "deny",
+      "method": "POST",
+      "origin": "https://evil.example.com",
+      "path": "/exfil",
+      "scope": null,
+      "status": 403,
+      "bytes_out": 0,
+      "bytes_in": 0,
+      "redactions": 0,
+      "deny_reason": "deny_hosts",
+      "prev_hash": "PLACEHOLDER"
+    },
+    {
+      "seq": 3,
+      "ts": "2026-01-01T00:00:02.500+00:00",
+      "action": "allow",
+      "method": "PUT",
+      "origin": "https://example.com:8443",
+      "path": "/upload?x=1",
+      "scope": null,
+      "status": 201,
+      "bytes_out": 1048576,
+      "bytes_in": 17,
+      "redactions": 0,
+      "deny_reason": null,
+      "prev_hash": "PLACEHOLDER2"
+    }
+  ]
+}
