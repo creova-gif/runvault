@@ -133,6 +133,9 @@ enum SandboxCmd {
     /// --isolate adds Linux user/mount/pid namespace isolation (phase-2b).
     /// --egress points the command's proxy env vars at `runvault proxy`
     /// (broker must already be running on --proxy, default 127.0.0.1:8787).
+    /// With --netns the proxy must listen on a non-loopback address
+    /// (e.g. `runvault proxy --listen 0.0.0.0:8787`) to be reachable via
+    /// the veth gateway.
     Exec {
         id: String,
         #[arg(long)]
@@ -447,6 +450,17 @@ fn cmd_doctor() -> Result<()> {
             "absent — `sandbox exec --runtime gvisor` unavailable"
         }
     );
+
+    // Informational: netns egress needs the proxy reachable via the veth
+    // gateway (10.77.0.1), i.e. bound to a non-loopback address.
+    if cfg!(target_os = "linux") {
+        println!(
+            "info netns egress: for `sandbox exec --netns --egress`, run \
+             `runvault proxy --listen 0.0.0.0:8787` (or bind 10.77.0.1 via \
+             `ip addr add 10.77.0.1/32 dev lo` first) — loopback-only binds \
+             are unreachable from the sandbox netns"
+        );
+    }
 
     if ok {
         println!("doctor: all checks passed");

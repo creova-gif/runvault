@@ -24,7 +24,7 @@ const STEPS = [
   },
   {
     title: "Start the broker",
-    body: "Forward proxy + CONNECT MITM on 127.0.0.1:8787.",
+    body: "Forward proxy + CONNECT MITM on 127.0.0.1:8787. For sandbox --netns egress, bind non-loopback instead: runvault proxy --listen 0.0.0.0:8787 (the veth firewall still restricts the sandbox to the proxy port).",
     cmd: "runvault proxy --policy policy.yaml",
   },
   {
