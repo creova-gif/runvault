@@ -48,7 +48,10 @@ moats:
       runner (E6h, runs 47669524863+), --overlay2=none preserves CoW writes,
       --rootfs dir|tarball images verified (run 47820995938). netns+veth
       exec isolation verified: zero default routes in sandbox netns =
-      fail-closed egress (run 48637347933)"
+      fail-closed egress (run 48637347933). netns now composes with the
+      gVisor tier: runsc --network=host executes inside the veth netns so
+      the container's only interface is veth_s with no default route —
+      same fail-closed guarantee (CI smoke pending billing unblock)"
     risks: [numbers are shared-runner lab measurements, single-node;
-      Firecracker tier deferred per ADR-004; --netns is local-exec only
-      (gVisor tier does not yet compose with it)]
+      Firecracker tier deferred per ADR-004; netns+gvisor verified only
+      in CI smoke, not yet under real agent workload]

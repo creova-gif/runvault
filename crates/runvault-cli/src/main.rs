@@ -146,7 +146,8 @@ enum SandboxCmd {
         /// host address is the veth gateway (Linux, needs root). With
         /// --egress, proxy env vars point at the gateway; without it the
         /// sandbox is fully offline. Env-var bypass is impossible: there is
-        /// simply no route off-host.
+        /// simply no route off-host. Works with the local exec path and
+        /// --runtime gvisor (runsc --network=host inside the netns).
         #[arg(long)]
         netns: bool,
         #[arg(long, default_value = "127.0.0.1:8787")]
@@ -261,12 +262,15 @@ fn cmd_sandbox(cmd: SandboxCmd) -> Result<()> {
                 vec![]
             };
             let status = if netns {
-                if runtime.is_some() {
-                    anyhow::bail!(
-                        "--netns is only supported with the local exec path (no --runtime)"
-                    );
+                match runtime.as_deref() {
+                    Some("gvisor") => {
+                        sb.exec_gvisor_netns(prog, args, &env, egress.then_some(proxy.as_str()))?
+                    }
+                    Some(rt) => anyhow::bail!(
+                        "--netns is only supported with the local exec path or --runtime gvisor (got {rt:?})"
+                    ),
+                    None => sb.exec_netns(prog, args, &env, egress.then_some(proxy.as_str()))?,
                 }
-                sb.exec_netns(prog, args, &env, egress.then_some(proxy.as_str()))?
             } else {
                 match runtime.as_deref() {
                     Some(rt) => sb.exec_tiered(rt, prog, args, &env)?,

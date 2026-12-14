@@ -241,6 +241,33 @@ impl Sandbox {
         args: &[String],
         env: &[(String, String)],
     ) -> Result<std::process::ExitStatus> {
+        self.exec_gvisor_inner(program, args, env, None)
+    }
+
+    /// gVisor exec inside a dedicated netns+veth (see `exec_netns`).
+    /// runsc's own OCI network namespace cannot join an existing one, so
+    /// runsc runs *inside* the netns with `--network=host`: the container's
+    /// sockets are served through the netns's only interface (veth_s,
+    /// 10.77.0.2, no default route). The only reachable host address is the
+    /// veth gateway — same fail-closed guarantee as `exec_netns`.
+    pub fn exec_gvisor_netns(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+        egress: Option<&str>,
+    ) -> Result<std::process::ExitStatus> {
+        let guard = NetnsGuard::setup(egress)?;
+        self.exec_gvisor_inner(program, args, env, Some(&guard))
+    }
+
+    fn exec_gvisor_inner(
+        &self,
+        program: &str,
+        args: &[String],
+        env: &[(String, String)],
+        netns: Option<&NetnsGuard>,
+    ) -> Result<std::process::ExitStatus> {
         if !cfg!(target_os = "linux") {
             bail!("gvisor runtime requires Linux");
         }
@@ -264,6 +291,18 @@ impl Sandbox {
         }
         for (k, v) in env {
             env_map.insert(k.clone(), v.clone());
+        }
+        if let Some(guard) = netns {
+            // Inside the veth netns the only reachable host address is the
+            // gateway — point proxy vars there, overriding any inherited
+            // host proxy settings (127.0.0.1 would be the container's own
+            // loopback).
+            if let Some(port) = guard.proxy_port() {
+                let url = format!("http://{HOST_VETH_IP}:{port}");
+                for k in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+                    env_map.insert(k.to_string(), url.clone());
+                }
+            }
         }
         let env_json: Vec<String> = env_map
             .into_iter()
@@ -341,10 +380,20 @@ impl Sandbox {
             "mounts": mounts,
             "linux": {
                 "resources": {"devices": [{"allow": false, "access": "rwm"}]},
-                "namespaces": [
-                    {"type": "pid"}, {"type": "network"}, {"type": "ipc"},
-                    {"type": "uts"}, {"type": "mount"}
-                ],
+                "namespaces": ({
+                    let mut ns = vec![
+                        serde_json::json!({"type": "pid"}),
+                        serde_json::json!({"type": "ipc"}),
+                        serde_json::json!({"type": "uts"}),
+                        serde_json::json!({"type": "mount"}),
+                    ];
+                    // With --network=host runsc serves sockets through the
+                    // process netns (our veth netns) — no inner netns.
+                    if netns.is_none() {
+                        ns.insert(1, serde_json::json!({"type": "network"}));
+                    }
+                    ns
+                }),
                 "maskedPaths": [
                     "/proc/acpi", "/proc/asound", "/proc/kcore", "/proc/keys",
                     "/proc/latency_stats", "/proc/timer_list", "/proc/timer_stats",
@@ -366,14 +415,30 @@ impl Sandbox {
         // --overlay2=none: gVisor's rootfs tmpfs overlay is on by default and
         // would discard rootfs writes on exit — we need them to land in the
         // sandbox's overlay upper so snapshot/rollback semantics hold.
-        let mut cmd = Command::new("runsc");
-        cmd.arg("--overlay2=none")
-            .arg("--root")
-            .arg(self.dir.join("gvstate"))
-            .arg("run")
-            .arg("--bundle")
-            .arg(&bundle)
-            .arg(&cid);
+        // With a netns guard, runsc executes inside the veth netns with
+        // --network=host so the container's only interface is veth_s.
+        let mut cmd = if let Some(guard) = netns {
+            let mut c = Command::new("ip");
+            c.args(["netns", "exec", guard.name(), "runsc"])
+                .args(["--network=host", "--overlay2=none"])
+                .arg("--root")
+                .arg(self.dir.join("gvstate"))
+                .arg("run")
+                .arg("--bundle")
+                .arg(&bundle)
+                .arg(&cid);
+            c
+        } else {
+            let mut c = Command::new("runsc");
+            c.arg("--overlay2=none")
+                .arg("--root")
+                .arg(self.dir.join("gvstate"))
+                .arg("run")
+                .arg("--bundle")
+                .arg(&bundle)
+                .arg(&cid);
+            c
+        };
         let status = cmd.status().with_context(|| format!("runsc run {cid}"))?;
         // Best-effort cleanup of the container state.
         let _ = Command::new("runsc")
@@ -426,69 +491,8 @@ impl Sandbox {
             }
         }
 
-        const HOST_IP: &str = "10.77.0.1";
-        const SB_IP: &str = "10.77.0.2";
-        // IFNAMSIZ is 16 bytes incl. NUL — keep names <=15 chars.
-        let suffix = format!("{:08x}", (nanos() & 0xFFFF_FFFF) as u32);
-        let ns = format!("rv{suffix}");
-        let veth_h = format!("rvh{suffix}");
-        let veth_s = format!("rvs{suffix}");
-
-        let ip = |args: &[&str]| -> Result<()> {
-            let st = Command::new("ip").args(args).status()?;
-            if !st.success() {
-                bail!("ip {} exited {st}", args.join(" "));
-            }
-            Ok(())
-        };
-
-        ip(&["netns", "add", &ns])?;
-        let cleanup = |ns: &str| {
-            let _ = Command::new("ip").args(["netns", "del", ns]).status();
-        };
-        let setup = (|| -> Result<()> {
-            ip(&[
-                "link", "add", &veth_h, "type", "veth", "peer", "name", &veth_s,
-            ])?;
-            ip(&["link", "set", &veth_s, "netns", &ns])?;
-            ip(&["addr", "add", &format!("{HOST_IP}/30"), "dev", &veth_h])?;
-            ip(&["link", "set", &veth_h, "up"])?;
-            ip(&[
-                "-n",
-                &ns,
-                "addr",
-                "add",
-                &format!("{SB_IP}/30"),
-                "dev",
-                &veth_s,
-            ])?;
-            ip(&["-n", &ns, "link", "set", &veth_s, "up"])?;
-            ip(&["-n", &ns, "link", "set", "lo", "up"])?;
-            Ok(())
-        })();
-        if let Err(e) = setup {
-            cleanup(&ns);
-            return Err(e);
-        }
-
-        // Best-effort host firewall: only the proxy port is reachable via
-        // the veth; everything else from the sandbox is dropped.
-        if let Some(proxy) = egress {
-            if let Some(port) = proxy.rsplit(':').next().filter(|p| p.len() <= 5) {
-                for rule in [
-                    vec![
-                        "-A", "INPUT", "-i", &veth_h, "-p", "tcp", "--dport", port, "-j", "ACCEPT",
-                    ],
-                    vec!["-A", "INPUT", "-i", &veth_h, "-j", "DROP"],
-                ] {
-                    let _ = Command::new("iptables").args(&rule).status();
-                }
-            }
-        } else {
-            let _ = Command::new("iptables")
-                .args(["-A", "INPUT", "-i", &veth_h, "-j", "DROP"])
-                .status();
-        }
+        let guard = NetnsGuard::setup(egress)?;
+        let ns = guard.name().to_string();
 
         // Env: minimal, no inherited host proxy vars. Proxy vars (when
         // egress) point at the veth gateway — the only reachable host addr.
@@ -500,9 +504,8 @@ impl Sandbox {
             ("HOME".into(), "/".into()),
         ];
         full_env.extend(env.iter().cloned());
-        if let Some(proxy) = egress {
-            let port = proxy.rsplit(':').next().unwrap_or("8787");
-            let url = format!("http://{HOST_IP}:{port}");
+        if let Some(port) = guard.proxy_port() {
+            let url = format!("http://{HOST_VETH_IP}:{port}");
             for k in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
                 full_env.push((k.into(), url.clone()));
             }
@@ -526,21 +529,7 @@ impl Sandbox {
         let status = cmd
             .status()
             .with_context(|| format!("netns exec {program}"));
-
-        // Remove iptables rules, then the netns (veth pair dies with it).
-        if let Some(proxy) = egress {
-            if let Some(port) = proxy.rsplit(':').next().filter(|p| p.len() <= 5) {
-                let _ = Command::new("iptables")
-                    .args([
-                        "-D", "INPUT", "-i", &veth_h, "-p", "tcp", "--dport", port, "-j", "ACCEPT",
-                    ])
-                    .status();
-            }
-        }
-        let _ = Command::new("iptables")
-            .args(["-D", "INPUT", "-i", &veth_h, "-j", "DROP"])
-            .status();
-        cleanup(&ns);
+        // guard drops here: iptables rules removed, netns deleted.
         status
     }
 
@@ -592,6 +581,159 @@ impl Sandbox {
 
     fn next_seq(&self) -> Result<u64> {
         Ok(self.snapshots()?.last().map(|m| m.seq + 1).unwrap_or(1))
+    }
+}
+
+/// Host-side address of the per-exec veth pair (see `exec_netns`).
+const HOST_VETH_IP: &str = "10.77.0.1";
+const SB_VETH_IP: &str = "10.77.0.2";
+
+/// Per-exec network namespace + veth pair with **no NAT or forwarding** —
+/// the sandbox's only reachable host address is the veth gateway
+/// (10.77.0.1). iptables INPUT rules restrict the veth to the proxy port
+/// only (best-effort — warns and continues if iptables is unavailable).
+/// Linux only; needs CAP_NET_ADMIN. Namespace is created per-exec and
+/// destroyed on drop.
+struct NetnsGuard {
+    ns: String,
+    veth_h: String,
+    port: Option<String>,
+}
+
+impl NetnsGuard {
+    fn setup(egress: Option<&str>) -> Result<Self> {
+        if !cfg!(target_os = "linux") {
+            bail!("netns exec requires Linux");
+        }
+        if Command::new("ip").arg("--version").output().is_err() {
+            bail!("ip not found — netns exec needs iproute2");
+        }
+
+        // IFNAMSIZ is 16 bytes incl. NUL — keep names <=15 chars.
+        let suffix = format!("{:08x}", (nanos() & 0xFFFF_FFFF) as u32);
+        let ns = format!("rv{suffix}");
+        let veth_h = format!("rvh{suffix}");
+        let veth_s = format!("rvs{suffix}");
+
+        let ip = |args: &[&str]| -> Result<()> {
+            let st = Command::new("ip").args(args).status()?;
+            if !st.success() {
+                bail!("ip {} exited {st}", args.join(" "));
+            }
+            Ok(())
+        };
+
+        ip(&["netns", "add", &ns])?;
+        let guard = Self {
+            ns,
+            veth_h,
+            port: egress.and_then(|p| {
+                p.rsplit(':')
+                    .next()
+                    .filter(|port| port.len() <= 5)
+                    .map(str::to_string)
+            }),
+        };
+        let setup = (|| -> Result<()> {
+            ip(&[
+                "link",
+                "add",
+                &guard.veth_h,
+                "type",
+                "veth",
+                "peer",
+                "name",
+                &veth_s,
+            ])?;
+            ip(&["link", "set", &veth_s, "netns", &guard.ns])?;
+            ip(&[
+                "addr",
+                "add",
+                &format!("{HOST_VETH_IP}/30"),
+                "dev",
+                &guard.veth_h,
+            ])?;
+            ip(&["link", "set", &guard.veth_h, "up"])?;
+            ip(&[
+                "-n",
+                &guard.ns,
+                "addr",
+                "add",
+                &format!("{SB_VETH_IP}/30"),
+                "dev",
+                &veth_s,
+            ])?;
+            ip(&["-n", &guard.ns, "link", "set", &veth_s, "up"])?;
+            ip(&["-n", &guard.ns, "link", "set", "lo", "up"])?;
+            Ok(())
+        })();
+        if let Err(e) = setup {
+            drop(guard);
+            return Err(e);
+        }
+
+        // Best-effort host firewall: only the proxy port is reachable via
+        // the veth; everything else from the sandbox is dropped.
+        if let Some(port) = &guard.port {
+            for rule in [
+                vec![
+                    "-A",
+                    "INPUT",
+                    "-i",
+                    guard.veth_h.as_str(),
+                    "-p",
+                    "tcp",
+                    "--dport",
+                    port.as_str(),
+                    "-j",
+                    "ACCEPT",
+                ],
+                vec!["-A", "INPUT", "-i", guard.veth_h.as_str(), "-j", "DROP"],
+            ] {
+                let _ = Command::new("iptables").args(&rule).status();
+            }
+        } else {
+            let _ = Command::new("iptables")
+                .args(["-A", "INPUT", "-i", &guard.veth_h, "-j", "DROP"])
+                .status();
+        }
+
+        Ok(guard)
+    }
+
+    fn name(&self) -> &str {
+        &self.ns
+    }
+
+    /// Proxy port parsed from the `--proxy` listen address, if valid.
+    fn proxy_port(&self) -> Option<&str> {
+        self.port.as_deref()
+    }
+}
+
+impl Drop for NetnsGuard {
+    fn drop(&mut self) {
+        // Remove iptables rules, then the netns (veth pair dies with it).
+        if let Some(port) = &self.port {
+            let _ = Command::new("iptables")
+                .args([
+                    "-D",
+                    "INPUT",
+                    "-i",
+                    self.veth_h.as_str(),
+                    "-p",
+                    "tcp",
+                    "--dport",
+                    port.as_str(),
+                    "-j",
+                    "ACCEPT",
+                ])
+                .status();
+        }
+        let _ = Command::new("iptables")
+            .args(["-D", "INPUT", "-i", &self.veth_h, "-j", "DROP"])
+            .status();
+        let _ = Command::new("ip").args(["netns", "del", &self.ns]).status();
     }
 }
 

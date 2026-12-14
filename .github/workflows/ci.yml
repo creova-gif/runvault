@@ -109,6 +109,22 @@ jobs:
             TID=$(./target/debug/runvault sandbox create --label rvtar --rootfs /tmp/rv-rootfs.tar)
             ./target/debug/runvault sandbox exec --runtime gvisor "$TID" -- /bin/sh -c "echo tar-ok > /t.txt"
             ./target/debug/runvault sandbox exec "$TID" -- cat t.txt
+
+            echo "--- netns + gvisor smoke ---"
+            # runsc --network=host inside the veth netns: only interface is
+            # veth_s (10.77.0.2, no default route); gateway is the only
+            # reachable host address.
+            ./target/debug/runvault sandbox exec --netns --runtime gvisor --egress "$ID" -- \
+              /bin/sh -c "echo proxy=\$HTTPS_PROXY" | grep -q "proxy=http://10.77.0.1:8787"
+            set +e
+            ./target/debug/runvault sandbox exec --netns --runtime gvisor --egress "$ID" -- \
+              /bin/bash -c "echo > /dev/tcp/10.77.0.1/9" 2>/tmp/nerr
+            grep -qi "refused" /tmp/nerr || { echo "gateway not routable:"; cat /tmp/nerr; exit 1; }
+            ./target/debug/runvault sandbox exec --netns --runtime gvisor --egress "$ID" -- \
+              /bin/bash -c "echo > /dev/tcp/1.1.1.1/9" 2>/tmp/xerr
+            grep -qi "unreachable" /tmp/xerr || { echo "external route leaked:"; cat /tmp/xerr; exit 1; }
+            set -e
+            echo "netns+gvisor smoke OK"
           '
 
   web:

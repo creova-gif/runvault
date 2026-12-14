@@ -62,11 +62,14 @@ only justified by the hosted multi-tenant SKU.
 - Cold-start claims remain **unverified** until `sandbox_bench` and a
   runtime-start benchmark run on Linux CI — no perf numbers may be
   published before then (E6 gate).
-- Network namespace + veth plumbing is required for any tier that must
-  force egress through `runvault proxy` at the kernel level rather than
-  via env vars. Env-var egress (`--egress`) remains the v1 mechanism and
-  is bypassable by agents that ignore proxy env — documented limitation,
-  netns is the follow-up hardening.
+- Network namespace + veth plumbing forces egress through
+  `runvault proxy` at the kernel level rather than via env vars.
+  `exec --netns` works on both the local exec path and the gVisor tier:
+  for gVisor, runsc runs inside the veth netns with `--network=host`
+  (its OCI network namespace cannot join an existing one), so the
+  container's only interface is veth_s — no default route, gateway-only
+  reachability. Env-var egress (`--egress`) remains bypassable by
+  agents that ignore proxy env; `--netns` is the fail-closed path.
 
 ## Moat linkage
 
