@@ -39,8 +39,8 @@ impl Sandbox {
     }
 
     /// Allocate a new sandbox, optionally seeding `lower/` from a rootfs
-    /// (directory copied in, or tarball extracted — phase-2c, ADR-004).
-    /// Must be populated before the overlay mounts.
+    /// (directory copied in, tarball extracted, or https?:// tarball URL —
+    /// phase-2c, ADR-004). Must be populated before the overlay mounts.
     pub fn create_with_rootfs(root: &Path, label: &str, rootfs: Option<&Path>) -> Result<Self> {
         let id = format!(
             "sb-{}-{}",
@@ -754,9 +754,15 @@ fn dir_size(path: &Path) -> Result<u64> {
 }
 
 /// Seed `lower/` from a rootfs source: a directory (copied recursively,
-/// symlinks preserved via `cp -a`) or a tarball (`tar -xf`, compression
-/// auto-detected). Runs before the overlay mounts.
+/// symlinks preserved via `cp -a`), a tarball (`tar -xf`, compression
+/// auto-detected), or an `https?://` URL to a tarball (fetched with curl —
+/// the user supplies the source explicitly, same trust as a local file).
+/// Runs before the overlay mounts.
 fn populate_lower(lower: &Path, src: &Path) -> Result<()> {
+    let src_str = src.to_string_lossy();
+    if src_str.starts_with("http://") || src_str.starts_with("https://") {
+        return populate_lower_url(lower, &src_str);
+    }
     if !src.exists() {
         bail!("rootfs source {} does not exist", src.display());
     }
@@ -787,6 +793,50 @@ fn populate_lower(lower: &Path, src: &Path) -> Result<()> {
         bail!("rootfs source {} produced an empty lower/", src.display());
     }
     Ok(())
+}
+
+/// Fetch a rootfs tarball over HTTPS and extract it into `lower/`.
+/// The tarball is deleted after extraction — `lower/` is the artifact.
+fn populate_lower_url(lower: &Path, url: &str) -> Result<()> {
+    let staging = lower
+        .parent()
+        .map(|p| p.join("rootfs-download.tar"))
+        .context("rootfs staging path")?;
+    let status = Command::new("curl")
+        .args([
+            "-fSL",
+            "--proto",
+            "=http,https",
+            "--proto-redir",
+            "=http,https",
+            "-o",
+        ])
+        .arg(&staging)
+        .arg(url)
+        .status()
+        .context("curl rootfs download")?;
+    if !status.success() {
+        let _ = fs::remove_file(&staging);
+        bail!("curl rootfs download exited {status}");
+    }
+    let result = (|| -> Result<()> {
+        let status = Command::new("tar")
+            .args(["-xf"])
+            .arg(&staging)
+            .arg("-C")
+            .arg(lower)
+            .status()
+            .context("tar -xf downloaded rootfs")?;
+        if !status.success() {
+            bail!("tar -xf downloaded rootfs exited {status}");
+        }
+        if lower.read_dir()?.next().is_none() {
+            bail!("downloaded rootfs produced an empty lower/");
+        }
+        Ok(())
+    })();
+    let _ = fs::remove_file(&staging);
+    result
 }
 
 fn nanos() -> u128 {

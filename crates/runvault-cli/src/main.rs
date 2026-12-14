@@ -109,8 +109,9 @@ enum ReceiptCmd {
 #[derive(Subcommand)]
 enum SandboxCmd {
     /// Create a sandbox and mount its overlay filesystem.
-    /// --rootfs seeds the read-only lower layer from a directory or
-    /// tarball (phase-2c, ADR-004) — gives the sandbox a real userland.
+    /// --rootfs seeds the read-only lower layer from a directory, tarball,
+    /// or https?:// tarball URL (phase-2c, ADR-004) — gives the sandbox a
+    /// real userland. URLs are fetched with curl; verify the source yourself.
     Create {
         #[arg(long, default_value = "")]
         label: String,

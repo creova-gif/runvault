@@ -55,8 +55,11 @@ only justified by the hosted multi-tenant SKU.
 - `Sandbox::exec_isolated` gains a runtime selector; the OverlayFS
   snapshot/rollback path is unchanged across tiers.
 - gVisor tier requires `runsc` detection in `doctor` (done) and a rootfs
-  story — v1 shipped 2026-12-06: `sandbox create --rootfs <dir|tarball>`
-  seeds `lower/` before the overlay mounts, and `exec_gvisor` skips the
+  story — v1 shipped 2026-12-06: `sandbox create --rootfs <dir|tarball|url>`
+  seeds `lower/` before the overlay mounts (`https?://` tarball URLs are
+  fetched with curl; the user supplies the source explicitly — no
+  registry/auth support yet, `docker export`/`skopeo copy oci`→dir are the
+  image-prep path), and `exec_gvisor` skips the
   host-userland bind mounts when a real rootfs is present. Empty-lower
   sandboxes keep the read-only host bind-mount stopgap.
 - Cold-start claims remain **unverified** until `sandbox_bench` and a
