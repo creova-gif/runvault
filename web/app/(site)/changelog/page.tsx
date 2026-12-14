@@ -27,7 +27,7 @@ const ENTRIES = [
   {
     date: "2026-12-03",
     title: "Phase-1 broker wedge complete",
-    body: "Egress interceptor (HTTP forward proxy + HTTPS CONNECT MITM), 30-vector exfil corpus at 100% block, hash-chained receipts, CLI surface, CI green. Published as open source.",
+    body: "Egress interceptor (HTTP forward proxy + HTTPS CONNECT MITM), 30-vector exfil corpus at 100% block, hash-chained receipts, CLI surface, CI green. Private beta — open-core release planned.",
   },
 ];
 

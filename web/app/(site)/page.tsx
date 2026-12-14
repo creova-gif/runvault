@@ -31,7 +31,7 @@ export default function HomePage() {
             marginBottom: "var(--spacing-4)",
           }}
         >
-          open-source egress broker for AI agents
+          local-first egress broker for AI agents
         </div>
         <h1
           style={{
@@ -81,7 +81,8 @@ export default function HomePage() {
 
       {/* Install */}
       <section style={{ marginBottom: "var(--spacing-20)" }}>
-        <Terminal>{`$ curl -fsSL https://runvault.dev/install.sh | sh
+        <Terminal>{`$ git clone https://github.com/creova-gif/runvault && cd runvault
+$ cargo install --path crates/runvault-cli   # private beta
 $ runvault init && runvault vault init
 $ runvault proxy &   # broker on 127.0.0.1:8787
 $ export HTTPS_PROXY=http://127.0.0.1:8787`}</Terminal>

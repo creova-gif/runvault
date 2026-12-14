@@ -4,8 +4,8 @@ import { Terminal } from "@/components/site/Terminal";
 const STEPS = [
   {
     title: "Install the binary",
-    body: "Single static Rust binary. macOS and Linux today.",
-    cmd: "curl -fsSL https://runvault.dev/install.sh | sh",
+    body: "Private beta: clone the repo and build the single static Rust binary. A public install script ships with the open-core release.",
+    cmd: "git clone https://github.com/creova-gif/runvault && cd runvault && cargo install --path crates/runvault-cli",
   },
   {
     title: "Initialize broker state",

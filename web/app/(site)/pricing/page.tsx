@@ -56,7 +56,8 @@ export default function PricingPage() {
         Start free. Scale when the agents do.
       </h1>
       <p style={{ fontSize: "var(--text-lg)", color: "var(--color-text-muted)", margin: "0 0 var(--spacing-12)", maxWidth: 640 }}>
-        The local broker is fully open source — no account, no telemetry. Cloud
+        The local broker is free — no account, no telemetry. An open-core
+        release is planned; today the code is proprietary. Cloud
         and Enterprise tiers are on the roadmap; nothing below is shipping today
         unless marked available.
       </p>
