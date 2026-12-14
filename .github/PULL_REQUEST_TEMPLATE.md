@@ -8,7 +8,7 @@
 - **Moat maturity gate impact (`M0–M6`):**
 
 ## Verification & Benchmarking Evidence
-- [ ] Automated unit/integration tests pass (`pytest -q` or repo test runner)
+- [ ] Automated tests pass (`cargo test --workspace`, `cd web && npm test`)
 - [ ] Reproducible benchmark / evaluation impact recorded (if applicable)
 - [ ] No regressions to standalone independence or open-core/licensing boundaries
 
