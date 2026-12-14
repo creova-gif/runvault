@@ -8,7 +8,6 @@ function ReceiptRow({ e }: { e: TapeEntry }) {
   const v = ACTION_VERDICT[e.action] ?? ACTION_VERDICT.allow;
   return (
     <div
-      role="row"
       style={{
         display: "grid",
         gridTemplateColumns: "64px 90px 90px 1fr 180px 110px",
@@ -44,6 +43,7 @@ function ReceiptRow({ e }: { e: TapeEntry }) {
 export function LiveFeed() {
   const [entries, setEntries] = useState<TapeEntry[] | null>(null);
   const [missing, setMissing] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     let stop = false;
@@ -54,9 +54,10 @@ export function LiveFeed() {
         if (!stop) {
           setEntries([...j.entries].reverse());
           setMissing(!!j.missing);
+          setOffline(false);
         }
       } catch {
-        /* keep last state */
+        if (!stop) setOffline(true);
       }
     }
     poll();
@@ -77,7 +78,6 @@ export function LiveFeed() {
       }}
     >
       <div
-        role="row"
         style={{
           display: "grid",
           gridTemplateColumns: "64px 90px 90px 1fr 180px 110px",
@@ -93,6 +93,20 @@ export function LiveFeed() {
       >
         <span>seq</span><span>verdict</span><span>request</span><span>path / scope</span><span>time</span><span style={{ textAlign: "right" }}>bytes in/out</span>
       </div>
+      {offline ? (
+        <div
+          role="status"
+          style={{
+            padding: "var(--spacing-2) var(--spacing-4)",
+            borderBottom: "1px solid var(--color-border)",
+            fontFamily: "var(--font-mono)",
+            fontSize: "var(--text-xs)",
+            color: "var(--color-warning)",
+          }}
+        >
+          ● offline — retrying… (showing last known tape)
+        </div>
+      ) : null}
       <div aria-live="polite">
         {entries === null ? (
           <div style={{ padding: "var(--spacing-8)", color: "var(--color-text-muted)", fontSize: "var(--text-sm)" }}>

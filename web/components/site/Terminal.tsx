@@ -3,6 +3,8 @@ export function Terminal({ children }: { children: string }) {
   return (
     <pre
       className="mono"
+      tabIndex={0}
+      aria-label="Terminal command"
       style={{
         background: "var(--color-ink-950)",
         color: "var(--color-ink-100)",

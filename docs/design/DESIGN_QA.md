@@ -51,8 +51,17 @@ documented contract in COMPONENT_INVENTORY.md, not per-state artboards.
 
 ## Release checklist (for first console implementation)
 
-- [ ] axe-core clean on /live, /receipts, /policy
-- [ ] Keyboard-only J1 + J2 pass
+- [x] axe-core clean on /live, /receipts, /policy — axe-core 4.14.1
+  headless-Chrome pass 2026-12-14: 0 violations on all 14 routes after
+  fixes (faint-text contrast tokens, LiveFeed ARIA row roles, Terminal
+  scrollable-region focus)
+- [ ] Keyboard-only J1 + J2 pass — J2 web path verified by inspection
+  (native form controls, aria-labels, role=status result); real
+  keyboard + screen-reader walkthrough still pending
 - [ ] All verdict states screenshot-diffed vs Paper
-- [ ] Empty/error/offline states implemented, not implied
-- [ ] `receipt verify` result rendering verified against real tape
+- [x] Empty/error/offline states implemented, not implied — verified in
+  code across /live, /receipts, /scopes, /policy, /doctor; /live gained
+  an explicit offline-retry indicator 2026-12-14
+- [x] `receipt verify` result rendering verified against real tape —
+  /receipts/[seq] recomputes entry_hash via lib/verify.ts hashInput,
+  contract-tested against the Rust engine (19 vitest cases)

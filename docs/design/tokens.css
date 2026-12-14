@@ -8,6 +8,7 @@
   --color-ink-700: #262C27;
   --color-ink-600: #39423B;
   --color-ink-500: #55615A;
+  --color-ink-450: #5F6B64;
   --color-ink-400: #7A8680;
   --color-ink-300: #9AA6A0;
   --color-ink-200: #C3CCC7;
@@ -30,7 +31,7 @@
   --color-border-strong: #39423B;
   --color-text: #F1F4F2;
   --color-text-muted: #9AA6A0;
-  --color-text-faint: #55615A;
+  --color-text-faint: #7A8680;
   --color-accent: #3DDC84;
   --color-success: #3DDC84;
   --color-warning: #FFB224;
@@ -74,6 +75,6 @@
   --color-border-strong: var(--color-ink-300);
   --color-text: var(--color-ink-950);
   --color-text-muted: var(--color-ink-500);
-  --color-text-faint: var(--color-ink-400);
+  --color-text-faint: var(--color-ink-450);
   --color-accent: var(--color-signal);
 }
