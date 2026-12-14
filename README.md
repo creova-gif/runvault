@@ -1,38 +1,33 @@
-# RunVault: Ephemeral Sandboxes & Credential Brokering for Agent-First Infra
+# RunVault
 
-- **Model:** Open-Core Agent Infra + Serverless Sandbox Cloud (per vCPU-sec + $199/mo)
-- **YC RFS Alignment:** #12 Agent-First Infrastructure, #66 Agent Infrastructure
-- **Spec & GTM Doc:** [RunVault: Ephemeral Sandboxes & Credential Brokering for Agent-First Infra](https://docs.google.com/document/d/1ec4JNYDE4UuJJSVi6iHXjJXLth6DF0lwYXtYHGQUO24/edit?usp=drivesdk&ouid=110227624285917376281)
-- **Portfolio Strategy:** [00 - Startup & Open-Source Cross-Project Strategy](https://docs.google.com/document/d/12Wpg5mMGnjnl2uhMBTOR0QqRzQj8kwfzTLpvLoRuB5Q/edit?usp=drivesdk&ouid=110227624285917376281)
-- **Standards:** See `AGENTS.md`, `PROJECT_SPEC.md`, and `TASKS.md`.
+Zero-secret egress credential brokering and sandboxed execution for
+AI agents. Agents get scoped credentials injected at the proxy — they
+never see the secrets — and every decision lands on a hash-chained,
+verifiable receipt tape.
 
-## Status: Phase 1 complete + Phase-2a filesystem sandbox
+**Status:** private beta · **License:** proprietary (all rights reserved)
+· dual-track open-core plan documented in `docs/legal/IP_AND_LICENSING.md`
 
-RunVault today is a **zero-secret egress credential broker**: a local proxy
-that injects vault-held credentials into allowlisted origins so agents never
-see them, with hash-chained audit receipts. Phase-2a adds an **OverlayFS
-copy-on-write sandbox filesystem** (`runvault-runtime`, ADR-003): O(1)
-snapshots and rollback via upper-directory rotation. Process/VM isolation
-is phase-2b — `sandbox exec` is filesystem CoW only, not a security boundary.
+## What it does
 
-### Sandbox quickstart (Linux, needs `unshare -rm` or CAP_SYS_ADMIN)
+- **Credential broker** — local forward proxy + HTTPS CONNECT MITM.
+  `vault://` scopes bind credentials to origins; the agent receives
+  injected auth, never the secret. Agent-supplied auth headers are denied.
+- **Receipt tape** — every allow/inject/deny is appended to a
+  hash-chained JSONL log; `runvault receipt verify` detects tampering.
+- **Sandbox runtime** — OverlayFS copy-on-write filesystems with O(1)
+  snapshot/rollback (~6 ms measured on CI), three isolation tiers:
+  `local` namespaces, `gvisor` (real `runsc`, ~80–100 ms/exec), and
+  fail-closed `--netns` egress (no route off-host except the proxy
+  gateway).
+- **Console + marketing site** — `web/` (Next.js): live tape feed,
+  receipt chain proof, policy/scope inspection, dry-run simulate,
+  doctor checks, and the public-facing pages.
 
-```bash
-runvault sandbox create --label my-task   # prints sandbox id
-runvault sandbox exec <id> -- touch hello.txt
-runvault sandbox snapshot <id> --label before-eval
-runvault sandbox exec <id> -- sh -c 'echo changed > hello.txt'
-runvault sandbox rollback <id> 1          # restores snapshot seq 1
-runvault sandbox snapshots <id>
-```
-
-Python SDK: `sdk/runvault.py` (`Sandbox.create/exec/snapshot/rollback`).
-Latency benchmark (Linux): `unshare -rm cargo run -p runvault-runtime --release --example sandbox_bench`.
-
-### Quickstart
+## Quickstart
 
 ```bash
-cargo install --path crates/runvault-cli   # or: cargo build && target/debug/runvault
+cargo install --path crates/runvault-cli   # or: cargo build --release
 
 runvault init                              # tenant CA -> ~/.runvault/ca
 runvault vault init                        # age-encrypted (PQ) credential vault
@@ -45,18 +40,44 @@ export SSL_CERT_FILE=$HOME/.runvault/ca/ca.pem
 runvault doctor                            # verifies interception works
 ```
 
-Then any agent traffic through the proxy gets credentials injected per
-`policy.yaml` scopes; everything is receipted (`runvault logs`,
-`runvault receipt verify`).
+Sandbox exec with fail-closed egress (Linux, needs root):
 
-### Verify
+```bash
+runvault sandbox create --label task --rootfs ./rootfs   # dir, tarball, or https URL
+runvault proxy --listen 0.0.0.0:8787 --policy policy.yaml # non-loopback for netns
+runvault sandbox exec --netns --egress --runtime gvisor <id> -- your-agent-cmd
+```
+
+Python SDK: `sdk/runvault.py` (`Sandbox.create/exec/snapshot/rollback`).
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `crates/runvault-engine` | Broker core: vault, policy, proxy/MITM, receipts, scrubber |
+| `crates/runvault-runtime` | OverlayFS sandbox: snapshots, rollback, gVisor, netns |
+| `crates/runvault-cli` | `runvault` binary — init/vault/proxy/doctor/logs/simulate/caps/sandbox |
+| `web/` | Next.js console + marketing site |
+| `sdk/` | Python SDK |
+| `tests/contract/` | Shared TS↔Rust policy/receipt fixtures |
+| `docs/` | ADRs, threat model, strategy, evaluation, business, legal |
+
+## Verify
 
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace     # 32 tests incl. 30-vector exfil corpus @100% block
+cargo test --workspace     # incl. 30-vector exfil corpus @100% block
 cargo audit
+cd web && npm ci && npm test && npm run build
 ```
 
-Benchmarks: `cargo run -p runvault-engine --release --example bench` and
-`--example proxy_bench` (results in `docs/evaluation/COMPETITIVE_BENCHMARKS.md`).
+Benchmarks: `cargo run -p runvault-engine --release --example bench`,
+`--example proxy_bench`, and recorded results in
+`docs/evaluation/COMPETITIVE_BENCHMARKS.md`.
+
+## Docs
+
+- Threat model: `docs/THREAT_MODEL.md` · ADRs: `docs/adr/`
+- Engineering standards: `AGENTS.md` · Security reports: `SECURITY.md`
+- Strategy/moat register: `docs/strategy/` · Business model: `docs/business/`

@@ -41,7 +41,7 @@ Candidates:
 
 Rationale: the moat (transactional FS rollback) is runtime-agnostic —
 OverlayFS CoW works under all three. Choosing namespaces first keeps the
-open-source local tier dependency-free and ships the DX loop now; the
+local tier dependency-free and ships the DX loop now; the
 tiered flag preserves the upgrade path without rewriting the `Sandbox`
 API. gVisor before Firecracker because it needs no KVM and covers the
 "stronger isolation on commodity hosts" gap; Firecracker's complexity is
@@ -78,5 +78,5 @@ only justified by the hosted multi-tenant SKU.
 
 MOAT-ROLLBACK stays M2: the FS CoW mechanism is proven in code; latency
 verification on Linux is the M3 gate. Runtime tiering is counter-
-positioning (D): local-first open core vs hosted competitors that require
+positioning (D): local-first self-hosted tier vs hosted competitors that require
 their cloud for isolation.

@@ -11,7 +11,7 @@
 - [x] Build core deterministic engine + unit/security tests
 - [x] Pass CI checks cleanly
 
-## Phase-2b (next)
+## Phase-2 (isolation tiers & egress hardening) — shipped
 - [x] Namespace isolation option for `sandbox exec` (`--isolate`: user+mount+pid ns)
 - [x] Wire sandbox egress through `runvault proxy` (`exec --egress` injects HTTPS_PROXY/SSL_CERT_FILE)
 - [x] `sandbox gc` for discarded uppers

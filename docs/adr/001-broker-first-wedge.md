@@ -16,7 +16,7 @@ as a later phase.
 
 ## Decision
 
-Phase 1 ships an **open-source, sandbox-agnostic egress credential broker**:
+Phase 1 ships a **sandbox-agnostic egress credential broker**:
 a local Rust proxy that injects `vault://` credentials into authorized egress
 requests so agent processes never hold raw secrets. The checkpoint/rollback,
 warm-pool, and benchmark moat work proceeds in parallel as the phase-2

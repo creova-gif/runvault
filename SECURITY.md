@@ -31,5 +31,10 @@ These are enforced by tests and must not regress:
 - Bodies >8 MiB fail closed rather than streaming-scrub (phase-1.5 item).
 - Plain-HTTP forward proxying sends credentials to the origin in cleartext —
   prefer HTTPS scopes; the broker cannot encrypt upstream hops.
-- Agents that bypass `HTTP(S)_PROXY` entirely are out of scope; `runvault
-  doctor` detects misconfiguration.
+- Agents that bypass `HTTP(S)_PROXY` env vars are contained only inside
+  `sandbox exec --netns` (fail-closed: no route off-host except the proxy
+  gateway). Plain `sandbox exec`/`exec_env` remains bypassable — use
+  `--netns` for untrusted agents; `runvault doctor` detects misconfiguration.
+- The tenant CA private key lives on disk under `~/.runvault/ca` — an
+  attacker with host access can mint certificates the agent would trust.
+  Host compromise is outside the broker's threat model.
