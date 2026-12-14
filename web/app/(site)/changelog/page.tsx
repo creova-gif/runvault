@@ -1,5 +1,20 @@
 const ENTRIES = [
   {
+    date: "2026-12-14",
+    title: "gVisor tier + fail-closed netns egress",
+    body: "sandbox exec --runtime gvisor runs real runsc over the sandbox overlay (~80–100ms/exec, CoW writes preserved). --netns composes with both tiers: a per-exec veth pair with no NAT means the only reachable host address is the proxy gateway — agents that ignore proxy env vars have no route off-host at all. --rootfs accepts local dir/tarball or an https tarball URL.",
+  },
+  {
+    date: "2026-12-12",
+    title: "TS↔Rust policy contract test",
+    body: "Shared fixtures (tests/contract/cases.json) diff the console's TypeScript policy/receipt ports against engine output — verdict drift now fails CI instead of silently diverging. 19 vitest cases, all passing.",
+  },
+  {
+    date: "2026-12-12",
+    title: "Proprietary license + dual-track plan",
+    body: "All-rights-reserved LICENSE for the private beta. Open-core split planned: broker engine + CLI + console go open source; hosted control plane and billing stay proprietary. Public copy updated to match — no open-source claims until the split ships.",
+  },
+  {
     date: "2026-12-04",
     title: "Console surfaces for receipts, policy, scopes, simulate, doctor",
     body: "The local console now covers the full phase-1 surface: live egress feed, hash-chain receipt proof, policy inspection, vault:// scope cards, dry-run simulate, and doctor health checks — all reading the same ~/.runvault state as the CLI.",
