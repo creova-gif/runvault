@@ -1,0 +1,148 @@
+# GitLab CI mirror of .github/workflows/ci.yml — substitute while GitHub
+# Actions billing is blocked. Keep job coverage in sync with ci.yml.
+# GitLab shared runners execute as root in the job container, so the
+# privileged steps (overlayfs/netns/gvisor) run without sudo.
+
+stages:
+  - test
+
+variables:
+  CARGO_TERM_COLOR: "always"
+  CARGO_HOME: /usr/local/cargo
+
+rust:
+  stage: test
+  image: rust:1-bookworm
+  cache:
+    key:
+      files:
+        - Cargo.lock
+    paths:
+      - target/
+      - /usr/local/cargo/registry/
+  script:
+    - rustup component add rustfmt clippy
+    - cargo fmt --all -- --check
+    - cargo clippy --workspace --all-targets -- -D warnings
+    - cargo test --workspace
+    # overlayfs tests (root in container)
+    - cargo test -p runvault-runtime --test overlayfs
+    # sandbox latency benches (informational)
+    - cargo run -p runvault-runtime --release --example sandbox_bench
+    - cargo run -p runvault-runtime --release --example start_bench
+    - cargo build -p runvault
+    # contract fixtures check: committed golden must match engine output
+    - cargo run -p runvault-engine --example contract_dump -- --check tests/contract/expected.json
+    # netns exec smoke: proxy env -> veth gateway, no default route
+    - |
+      set -e
+      ID=$(./target/debug/runvault sandbox create --label netns)
+      ./target/debug/runvault sandbox exec --netns --egress "$ID" -- sh -c "echo proxy=\$HTTPS_PROXY"
+      ./target/debug/runvault sandbox exec --netns "$ID" -- sh -c "ip -o addr show | grep -c 10.77.0.2"
+      NDEF=$(./target/debug/runvault sandbox exec --netns "$ID" -- sh -c "ip route | grep -c default" || true)
+      [ "$NDEF" = "0" ] || { echo "FAIL: default route present in netns"; exit 1; }
+      echo "netns smoke OK"
+    # cargo audit
+    - cargo install cargo-audit --locked
+    - cargo audit
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+gvisor:
+  stage: test
+  image: rust:1-bookworm
+  cache:
+    key:
+      files:
+        - Cargo.lock
+    paths:
+      - target/
+      - /usr/local/cargo/registry/
+  script:
+    - rustup component add rustfmt clippy
+    # install runsc (post-2026-07 tarball layout; see gvisor.dev docs)
+    - |
+      ARCH=$(uname -m)
+      URL=https://storage.googleapis.com/gvisor/releases/release/latest/${ARCH}
+      curl -fsSL -o /tmp/gvisor.tar.bz2 ${URL}/gvisor.tar.bz2
+      curl -fsSL -o /tmp/gvisor.tar.bz2.sha512 ${URL}/gvisor.tar.bz2.sha512
+      cd /tmp && sha512sum -c gvisor.tar.bz2.sha512
+      tar -xjf /tmp/gvisor.tar.bz2 -C /usr/local/bin
+      runsc --version
+    - cargo build -p runvault
+    # minimal real rootfs: static busybox only
+    - |
+      apt-get update -qq && apt-get install -y -qq busybox-static python3
+      mkdir -p /tmp/rv-rootfs/bin /tmp/rv-rootfs/etc
+      BB=$(ls /bin/busybox* /usr/bin/busybox* 2>/dev/null | head -1)
+      cp "$BB" /tmp/rv-rootfs/bin/busybox
+      chmod 755 /tmp/rv-rootfs/bin/busybox
+      ln -sf busybox /tmp/rv-rootfs/bin/sh
+      ln -sf busybox /tmp/rv-rootfs/bin/cat
+      tar -cf /tmp/rv-rootfs.tar -C /tmp/rv-rootfs .
+    # real runsc + real overlay: OCI exec + writes land in sandbox upper
+    - |
+      set -e
+      export HOME=/tmp/rv-gv
+      mkdir -p /tmp/rv-gv
+      ID=$(./target/debug/runvault sandbox create --label gvtest)
+      echo "sandbox: $ID"
+      ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/echo hello-from-gvisor
+      ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/sh -c "echo persisted > /f.txt"
+      ./target/debug/runvault sandbox exec "$ID" -- cat f.txt
+      echo "--- gvisor exec latency (informational) ---"
+      for i in 1 2 3 4 5; do
+        /usr/bin/time -f "gvisor exec /bin/true: %e s" \
+          ./target/debug/runvault sandbox exec --runtime gvisor "$ID" -- /bin/true
+      done
+      echo "--- rootfs image smoke (dir + tarball) ---"
+      RID=$(./target/debug/runvault sandbox create --label rvfs --rootfs /tmp/rv-rootfs)
+      ./target/debug/runvault sandbox exec --runtime gvisor "$RID" -- /bin/sh -c "echo rootfs-ok > /r.txt && cat /r.txt"
+      ./target/debug/runvault sandbox exec "$RID" -- cat r.txt
+      TID=$(./target/debug/runvault sandbox create --label rvtar --rootfs /tmp/rv-rootfs.tar)
+      ./target/debug/runvault sandbox exec --runtime gvisor "$TID" -- /bin/sh -c "echo tar-ok > /t.txt"
+      ./target/debug/runvault sandbox exec "$TID" -- cat t.txt
+      echo "--- rootfs URL smoke ---"
+      (cd /tmp && python3 -m http.server 8899 >/dev/null 2>&1 &)
+      sleep 1
+      UID2=$(./target/debug/runvault sandbox create --label rvurl --rootfs http://127.0.0.1:8899/rv-rootfs.tar)
+      ./target/debug/runvault sandbox exec --runtime gvisor "$UID2" -- /bin/sh -c "echo url-ok > /u.txt"
+      ./target/debug/runvault sandbox exec "$UID2" -- cat u.txt
+      pkill -f "http.server 8899" || true
+      echo "--- netns + gvisor smoke ---"
+      ./target/debug/runvault sandbox exec --netns --runtime gvisor --egress "$ID" -- \
+        /bin/sh -c "echo proxy=\$HTTPS_PROXY" | grep -q "proxy=http://10.77.0.1:8787"
+      set +e
+      ./target/debug/runvault sandbox exec --netns --runtime gvisor --egress "$ID" -- \
+        /bin/bash -c "echo > /dev/tcp/10.77.0.1/9" 2>/tmp/nerr
+      grep -qi "refused" /tmp/nerr || { echo "gateway not routable:"; cat /tmp/nerr; exit 1; }
+      ./target/debug/runvault sandbox exec --netns --runtime gvisor --egress "$ID" -- \
+        /bin/bash -c "echo > /dev/tcp/1.1.1.1/9" 2>/tmp/xerr
+      grep -qi "unreachable" /tmp/xerr || { echo "external route leaked:"; cat /tmp/xerr; exit 1; }
+      set -e
+      echo "netns+gvisor smoke OK"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+web:
+  stage: test
+  image: node:24-bookworm
+  cache:
+    key:
+      files:
+        - web/package-lock.json
+    paths:
+      - web/node_modules/
+  script:
+    - cd web
+    - npm ci
+    - npm test
+    - npm run build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
