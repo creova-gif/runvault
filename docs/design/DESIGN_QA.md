@@ -55,10 +55,14 @@ documented contract in COMPONENT_INVENTORY.md, not per-state artboards.
   headless-Chrome pass 2026-12-14: 0 violations on all 14 routes after
   fixes (faint-text contrast tokens, LiveFeed ARIA row roles, Terminal
   scrollable-region focus)
-- [ ] Keyboard-only J1 + J2 pass — J2 web path verified by inspection
-  (native form controls, aria-labels, role=status result); real
-  keyboard + screen-reader walkthrough still pending
-- [ ] All verdict states screenshot-diffed vs Paper
+- [x] Keyboard-only J2 web path — verified in real browser 2026-12-14
+  (gstack headless Chromium): Tab order nav→method→URL→Simulate,
+  Enter submits, INJECT verdict renders with scope. J1 is a CLI
+  journey (no web keyboard surface); screen-reader pass still pending
+- [ ] All verdict states screenshot-diffed vs Paper — evidence
+  screenshots captured (docs/design/qa-evidence/: live.png shows
+  PASS/DENY/INJECT rows on real tape, simulate-inject.png, receipts.png);
+  formal diff vs Paper artboards still pending
 - [x] Empty/error/offline states implemented, not implied — verified in
   code across /live, /receipts, /scopes, /policy, /doctor; /live gained
   an explicit offline-retry indicator 2026-12-14
