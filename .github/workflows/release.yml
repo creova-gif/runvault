@@ -1,0 +1,81 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  binaries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - target: aarch64-unknown-linux-gnu
+            archive: tar.gz
+          - target: x86_64-apple-darwin
+            archive: tar.gz
+          - target: aarch64-apple-darwin
+            archive: tar.gz
+    runs-on: ${{ matrix.target == 'x86_64-apple-darwin' && 'macos-14' || matrix.target == 'aarch64-apple-darwin' && 'macos-14' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: install aarch64 cross toolchain
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+      - name: build release binary
+        run: cargo build --release --bin runvault --target ${{ matrix.target }}
+      - name: package
+        run: |
+          set -e
+          TAG="${{ inputs.tag || github.ref_name }}"
+          PKG="runvault-${TAG}-${{ matrix.target }}"
+          mkdir -p "/tmp/${PKG}"
+          cp "target/${{ matrix.target }}/release/runvault" "/tmp/${PKG}/"
+          cp README.md LICENSE "/tmp/${PKG}/" 2>/dev/null || true
+          tar -czf "/tmp/${PKG}.${{ matrix.archive }}" -C /tmp "${PKG}"
+          cd /tmp && sha256sum "${PKG}.${{ matrix.archive }}" > "${PKG}.sha256"
+          mkdir -p dist && mv "${PKG}.${{ matrix.archive }}" "${PKG}.sha256" dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: /tmp/dist/
+
+  release:
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: verify checksums
+        run: |
+          cd dist
+          sha256sum -c *.sha256
+      - name: create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: RunVault ${{ inputs.tag || github.ref_name }}
+          files: dist/*
+          generate_release_notes: true
