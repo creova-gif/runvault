@@ -31,7 +31,7 @@ executed (`docs/legal/IP_AND_LICENSING.md`).
 | npm audit | Verified | 0 vulnerabilities after Next 16 upgrade | — |
 | cargo audit | Verified | Clean after serde/p521 bumps | — |
 | Release workflow (`v*` tags → binaries + sha256) | Implemented, untested on Actions | `.github/workflows/release.yml`; v0.1.0 released manually (Actions billing) — workflow itself still unverified | Actions billing |
-| GitLab CI mirror (`.gitlab-ci.yml`) | Implemented | Mirrors ci.yml 3 jobs | Not yet pushed to GitLab (needs PAT/project) |
+| GitLab CI mirror (`.gitlab-ci.yml`) | Implemented | Mirrors ci.yml 3 jobs | Optional now — canonical Actions is green |
 | Docker CI (`scripts/ci-docker.sh`) | Verified | All 3 jobs PASS in privileged Linux containers (rust incl. overlayfs+netns smokes, gvisor incl. runsc+rootfs+netns smokes, web build) — 2026-12-29 | — |
 | Hosted control plane + billing | Not started | Deliberately deferred — gated on ≥3 design partners (`docs/business/MONETIZATION_STRATEGY.md`) | External: customer evidence |
 | Rootfs registry/pull | Not started | `--rootfs` accepts local/URL only | Design decision needed |
@@ -63,7 +63,8 @@ executed (`docs/legal/IP_AND_LICENSING.md`).
 
 ## External dependencies (cannot be completed by agent)
 
-1. **GitHub Actions billing** — repo-owner action; blocks canonical CI.
+1. ~~**GitHub Actions billing**~~ — RESOLVED 2026-12-29: repo went public,
+   Actions free tier applies; run 52617515560 all-green.
 2. **GitLab PAT or empty project** — to activate `.gitlab-ci.yml` mirror.
 3. **Paper Design access** — artboard diff + marketing asset production.
 4. **Screen-reader / formal design review** — human QA.

@@ -1,15 +1,14 @@
 # RunVault — Release Readiness
 
-Date: 2026-12-29. Verdict: **v0.1.0 SHIPPED** — private beta live at
-https://github.com/creova-gif/runvault/releases/tag/v0.1.0 with 4 platform
-archives + sha256 checksums (darwin arm64/x86_64, linux arm64/x86_64).
+Date: 2026-12-29. Verdict: **v0.1.0 SHIPPED + canonical CI GREEN.**
+Repo is now **public**; GitHub Actions runs free on public repos, so the
+billing block is resolved. Run `52617515560`: rust + gvisor + web all
+success on `ubuntu-latest` — including the privileged smokes (overlayfs,
+netns, runsc, netns+gvisor fail-closed).
 
-Release was cut manually because GitHub Actions is billing-blocked:
-binaries built locally (macOS) and in Docker (linux/arm64 native,
-linux/amd64 emulated); verification evidence from `scripts/ci-docker.sh`
-(all 3 jobs green). The `v*` tag also triggered `release.yml`, which is
-expected to fail on billing — the manual assets are authoritative for
-v0.1.0.
+v0.1.0 release assets were built manually (local macOS + Docker
+linux/amd64 emulation) before Actions recovered; `release.yml` is now
+armed for future `v*` tags.
 
 ## Gate status (directive §13)
 
@@ -20,8 +19,8 @@ v0.1.0.
 | G3 Brand | PASS w/ human items | Tokens synced, axe clean; Paper artboard diff + launch assets pending |
 | G4 UI/UX | PASS w/ human items | 16 routes built, responsive, axe 0 violations, QA evidence committed; screen-reader pass pending |
 | G5 Marketing | PASS (honest beta) | Site pages real; private-beta copy; launch kit pending Paper |
-| G6 Repository | PASS w/ CI caveat | README/spec/security/contributing current; PR template + moat checklist; CI substitute operational, canonical CI billing-blocked |
-| G7 Quality | PASS pending re-verify | Local: cargo test/clippy/fmt/audit, vitest 19/19, next build, npm audit 0 — all green. Linux privileged paths re-verification via `scripts/ci-docker.sh` (in progress at time of writing) |
+| G6 Repository | PASS | README/spec/security/contributing current; PR template + moat checklist; **GitHub Actions green on public repo** (run 52617515560); `.gitlab-ci.yml` + `scripts/ci-docker.sh` remain as alternates |
+| G7 Quality | PASS | cargo test/clippy/fmt/audit + vitest + next build green locally, in Docker, AND on GitHub Actions (all privileged smokes verified on `ubuntu-latest`) |
 | G8 Release | PASS (manual) | `v0.1.0` tagged + GitHub Release published with 8 assets; Actions workflow fired but billing-blocked (expected) |
 
 ## Verification matrix
