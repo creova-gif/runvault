@@ -145,7 +145,9 @@ echo "--- netns + gvisor smoke ---"
 set +e
 "$BIN" sandbox exec --netns --runtime gvisor --egress "$ID" -- \
   /bin/bash -c "echo > /dev/tcp/10.77.0.1/9" 2>/tmp/nerr
-grep -qi "refused" /tmp/nerr || { echo "gateway not routable:"; cat /tmp/nerr; exit 1; }
+# refused = port closed; timed out = iptables DROP filtered it. Both prove
+# the veth route to the gateway exists (unlike "unreachable").
+grep -qiE "refused|timed out" /tmp/nerr || { echo "gateway not routable:"; cat /tmp/nerr; exit 1; }
 "$BIN" sandbox exec --netns --runtime gvisor --egress "$ID" -- \
   /bin/bash -c "echo > /dev/tcp/1.1.1.1/9" 2>/tmp/xerr
 grep -qi "unreachable" /tmp/xerr || { echo "external route leaked:"; cat /tmp/xerr; exit 1; }
