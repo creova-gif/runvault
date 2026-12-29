@@ -24,13 +24,13 @@ executed (`docs/legal/IP_AND_LICENSING.md`).
 | Sandbox tier: gVisor (`runsc`) | Implemented, CI-verified historically | Real OCI exec; rootfs dir/tarball/URL; ~80–100ms/exec | Same |
 | Sandbox tier: fail-closed netns egress | Implemented | veth /30, no default route; composes with gVisor via `runsc --network=host` inside netns | Same — smoke written, awaiting runner |
 | Rootfs images | Implemented | `--rootfs <dir|tarball|https-url>`; curl fetch; no registry/auth yet | Registry/pull path not built (documented gap) |
-| Python SDK (`sdk/runvault.py`) | Implemented | create/exec/snapshot/rollback wrappers | Thin — no packaging (pip) metadata |
+| Python SDK (`sdk/runvault.py`) | Verified | create/exec/snapshot/rollback wrappers; now pip-installable via `sdk/pyproject.toml` | — |
 | Web console (Next.js 16 + React 19) | Verified locally | 14–16 routes; axe-core 0 violations; offline indicator; design tokens enforced | Paper artboard diff + screen-reader pass are human tasks |
 | Marketing site pages | Implemented | Public pages in `web/` | Copy must stay honest re: private beta (done in 055773d) |
 | Contract test TS↔Rust | Verified | `web/lib/contract.test.ts` 19 cases + `contract_dump --check` in CI | — |
 | npm audit | Verified | 0 vulnerabilities after Next 16 upgrade | — |
 | cargo audit | Verified | Clean after serde/p521 bumps | — |
-| Release workflow (`v*` tags → binaries + sha256) | Implemented | `.github/workflows/release.yml` | Never executed — needs first tag + working Actions |
+| Release workflow (`v*` tags → binaries + sha256) | Implemented, untested on Actions | `.github/workflows/release.yml`; v0.1.0 released manually (Actions billing) — workflow itself still unverified | Actions billing |
 | GitLab CI mirror (`.gitlab-ci.yml`) | Implemented | Mirrors ci.yml 3 jobs | Not yet pushed to GitLab (needs PAT/project) |
 | Docker CI (`scripts/ci-docker.sh`) | Verified | All 3 jobs PASS in privileged Linux containers (rust incl. overlayfs+netns smokes, gvisor incl. runsc+rootfs+netns smokes, web build) — 2026-12-29 | — |
 | Hosted control plane + billing | Not started | Deliberately deferred — gated on ≥3 design partners (`docs/business/MONETIZATION_STRATEGY.md`) | External: customer evidence |

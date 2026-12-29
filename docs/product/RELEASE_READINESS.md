@@ -1,6 +1,15 @@
 # RunVault — Release Readiness
 
-Date: 2026-12-28. Verdict: **private-beta ready pending one green CI signal.**
+Date: 2026-12-29. Verdict: **v0.1.0 SHIPPED** — private beta live at
+https://github.com/creova-gif/runvault/releases/tag/v0.1.0 with 4 platform
+archives + sha256 checksums (darwin arm64/x86_64, linux arm64/x86_64).
+
+Release was cut manually because GitHub Actions is billing-blocked:
+binaries built locally (macOS) and in Docker (linux/arm64 native,
+linux/amd64 emulated); verification evidence from `scripts/ci-docker.sh`
+(all 3 jobs green). The `v*` tag also triggered `release.yml`, which is
+expected to fail on billing — the manual assets are authoritative for
+v0.1.0.
 
 ## Gate status (directive §13)
 
@@ -13,7 +22,7 @@ Date: 2026-12-28. Verdict: **private-beta ready pending one green CI signal.**
 | G5 Marketing | PASS (honest beta) | Site pages real; private-beta copy; launch kit pending Paper |
 | G6 Repository | PASS w/ CI caveat | README/spec/security/contributing current; PR template + moat checklist; CI substitute operational, canonical CI billing-blocked |
 | G7 Quality | PASS pending re-verify | Local: cargo test/clippy/fmt/audit, vitest 19/19, next build, npm audit 0 — all green. Linux privileged paths re-verification via `scripts/ci-docker.sh` (in progress at time of writing) |
-| G8 Release | BLOCKED | `release.yml` ready; `v0.1.0` tag waits on verified CI (Actions billing OR accepted Docker/GitLab evidence) |
+| G8 Release | PASS (manual) | `v0.1.0` tagged + GitHub Release published with 8 assets; Actions workflow fired but billing-blocked (expected) |
 
 ## Verification matrix
 
