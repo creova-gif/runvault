@@ -417,9 +417,13 @@ impl Sandbox {
         // sandbox's overlay upper so snapshot/rollback semantics hold.
         // With a netns guard, runsc executes inside the veth netns with
         // --network=host so the container's only interface is veth_s.
+        // nsenter (not `ip netns exec`) joins *only* the network namespace:
+        // `ip netns exec` also enters a fresh mount namespace where
+        // /sys/fs/cgroup is unmounted, which breaks runsc's cgroup setup.
         let mut cmd = if let Some(guard) = netns {
-            let mut c = Command::new("ip");
-            c.args(["netns", "exec", guard.name(), "runsc"])
+            let net_arg = format!("--net=/var/run/netns/{}", guard.name());
+            let mut c = Command::new("nsenter");
+            c.args([net_arg.as_str(), "runsc"])
                 .args(["--network=host", "--overlay2=none"])
                 .arg("--root")
                 .arg(self.dir.join("gvstate"))
