@@ -137,7 +137,7 @@ sleep 1
 UID2=$("$BIN" sandbox create --label rvurl --rootfs http://127.0.0.1:8899/rv-rootfs.tar)
 "$BIN" sandbox exec --runtime gvisor "$UID2" -- /bin/sh -c "echo url-ok > /u.txt"
 "$BIN" sandbox exec "$UID2" -- cat u.txt
-pkill -f "http.server 8899" || true
+pkill -f "http[.]server 8899" || true
 
 echo "--- netns + gvisor smoke ---"
 "$BIN" sandbox exec --netns --runtime gvisor --egress "$ID" -- \
