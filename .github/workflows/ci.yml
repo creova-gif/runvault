@@ -111,12 +111,12 @@ jobs:
             ./target/debug/runvault sandbox exec "$TID" -- cat t.txt
 
             echo "--- rootfs URL smoke ---"
-            (cd /tmp && python3 -m http.server 8899 >/dev/null 2>&1 &)
+            (cd /tmp && python3 -m http.server 8899 >/dev/null 2>&1 & echo $! > /tmp/http8899.pid)
             sleep 1
             UID2=$(./target/debug/runvault sandbox create --label rvurl --rootfs http://127.0.0.1:8899/rv-rootfs.tar)
             ./target/debug/runvault sandbox exec --runtime gvisor "$UID2" -- /bin/sh -c "echo url-ok > /u.txt"
             ./target/debug/runvault sandbox exec "$UID2" -- cat u.txt
-            pkill -f "http[.]server 8899" || true
+            kill "$(cat /tmp/http8899.pid)" 2>/dev/null || true
 
             echo "--- netns + gvisor smoke ---"
             # runsc --network=host inside the veth netns: only interface is
