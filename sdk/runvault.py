@@ -1,13 +1,15 @@
 """RunVault Python SDK — thin wrapper over the `runvault` CLI.
 
-Phase-2a surface: sandbox filesystem snapshots/rollback (OverlayFS).
-Process isolation is NOT yet provided; treat exec() as trusted-code
-filesystem sandboxing only.
+Sandboxes support three isolation tiers (Linux): OverlayFS copy-on-write
+snapshots/rollback, gVisor (`runtime="gvisor"`) OCI exec, and fail-closed
+network namespaces (`netns=True`, optionally with `egress=True` proxy
+variables). Filesystem snapshots work on any platform; the stronger tiers
+require Linux. Requires the `runvault` binary on PATH.
 
 Usage:
     from runvault import Sandbox
     sb = Sandbox.create("my-task")
-    sb.exec(["python", "train.py"])
+    sb.exec(["python", "train.py"], runtime="gvisor", netns=True)
     sb.snapshot("before-eval")
     sb.exec(["python", "train.py", "--more-data"])
     sb.rollback(1)   # restore snapshot seq 1

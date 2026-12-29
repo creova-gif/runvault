@@ -19,6 +19,14 @@ REPO_ROOT="$PWD"
 
 RUST_IMG="${RUST_IMAGE:-rust:1-bookworm}"
 NODE_IMG="${NODE_IMAGE:-node:24-bookworm}"
+# Pin the image platform to the host arch — once a second arch variant is
+# pulled, an unqualified tag can resolve to the wrong one.
+case "$(uname -m)" in
+  arm64|aarch64) DOCKER_ARCH=arm64 ;;
+  x86_64|amd64)  DOCKER_ARCH=amd64 ;;
+  *)             DOCKER_ARCH="$(uname -m)" ;;
+esac
+PLATFORM="linux/${DOCKER_ARCH}"
 CARGO_VOL="runvault-ci-cargo"
 TARGET_VOL="runvault-ci-target"
 STATE_VOL="runvault-ci-state"
@@ -30,7 +38,7 @@ if [ "${#JOBS[@]}" -eq 0 ]; then
   JOBS=(rust gvisor web)
 fi
 
-BASE_RUN=(docker run --rm -i -v "$REPO_ROOT:/src" -w /src
+BASE_RUN=(docker run --rm -i --platform "$PLATFORM" -v "$REPO_ROOT:/src" -w /src
   -v "$CARGO_VOL:/usr/local/cargo"
   -e CARGO_TERM_COLOR=always
   -e CARGO_HOME=/usr/local/cargo)
@@ -147,7 +155,7 @@ EOS
 }
 
 run_web_job() {
-  docker run --rm -i \
+  docker run --rm -i --platform "$PLATFORM" \
     -v "$REPO_ROOT:/src" -w /src/web \
     -v "$NPM_VOL:/src/web/node_modules" \
     -v "$NEXT_VOL:/src/web/.next" \
